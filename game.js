@@ -221,6 +221,27 @@ function sell(){
  if(c.kind==='freguesa')customerSpeech(c,'Cartaozinhooo');
  saleChime();say('Pedido entregue! +R$ '+c.order*3);save();return true;
 }
+const grandparents=['pack','carry','stock','sales'];
+const breakCorners=[{x:74,y:730},{x:654,y:323}];
+let distracted=null, nextBreakAt=45;
+function updateBreak(dt){
+ if(distracted){
+  const {worker,corner}=distracted;
+  worker.walk=!move(worker,corner,82,dt);
+  if(!worker.walk&&dist(player,worker)<54){
+   worker.t=0;distracted=null;
+   nextBreakAt=elapsed+50+Math.random()*40;
+   say('De volta ao trabalho!');
+  }
+  return;
+ }
+ const available=grandparents.filter(id=>hiredCount(id)>0);
+ if(!available.length){nextBreakAt=elapsed+45;return;}
+ if(elapsed<nextBreakAt)return;
+ const role=available[Math.floor(Math.random()*available.length)];
+ distracted={worker:workers[role][0],corner:breakCorners[Math.floor(Math.random()*breakCorners.length)]};
+ say(hires.find(([id])=>id===role)[1]+' se distraiu. Chegue perto para chamar!');
+}
 function update(dt){
  elapsed+=dt;
  const harvestRole=state.owned.special?'special':'harvest';
@@ -269,9 +290,11 @@ function update(dt){
   player.y=Math.max(168,Math.min(792,player.y+dy/Math.max(1,mag)*speed*dt));
   if(Math.abs(dx)>.09) facing=Math.sign(dx);
  }
+ updateBreak(dt);
  for(const [id] of hires){
   for(let slot=0;slot<hiredCount(id);slot++){
   const a=workers[id][slot];
+  if(a===distracted?.worker)continue;
   const collects=id==='harvest'||id==='special';
   if(collects&&a.step===0){
    const available=activeTrees().filter(tree=>orchard[trees.indexOf(tree)].fruit>0);
@@ -420,7 +443,8 @@ function actor(p,kind,walk=false,isPlayer=false){
 function drawDestination(){
  const order=customers.find(customer=>!customer.leaving);
  let target;
- if(state.bags&&state.stock+10<=capacity())target=van;
+ if(distracted&&!distracted.worker.walk)target=distracted.worker;
+ else if(state.bags&&state.stock+10<=capacity())target=van;
  else if(state.owned.shop&&order&&state.stock+state.counter>=order.order)target=stall;
  else target=activeTrees().filter(tree=>orchard[trees.indexOf(tree)].fruit>0)
   .reduce((closest,tree)=>!closest||dist(player,tree)<dist(player,closest)?tree:closest,null);
@@ -474,7 +498,10 @@ function draw(){
  }],[player.y,()=>actor(player,'protagonista',playerWalk,true)]);
  for(const [id,,, ,asset] of hires){
   for(let slot=0;slot<hiredCount(id);slot++){
-   const a=workers[id][slot];objects.push([a.y,()=>actor(a,asset,a.walk)]);
+   const a=workers[id][slot];objects.push([a.y,()=>{
+    actor(a,asset,a.walk);
+    if(a===distracted?.worker)label('💤',a.x,a.y-109,'#ffdc80');
+   }]);
   }
  }
  for(const c of customers)objects.push([c.y,()=>{
@@ -606,6 +633,8 @@ requestAnimationFrame(frame);
 
 
 })();
+
+
 
 
 
