@@ -35,7 +35,7 @@ const hires = [
 ];
 const items = [
  ['shop','Abrir a vendinha','Receba seus primeiros fregueses',24],
- ['van','Melhorar a van','Aumenta a capacidade em 50 laranjas',68],
+ ['van','Melhorar a van','Aumenta a capacidade em 50 laranjas por nível',68],
  ['plant','Plantar laranjeira','Plante um pé novo. Primeira safra em 25 s.',36],
  ['playerSpeed','Passo do patrão','Aumenta a velocidade do seu sogro',20],
  ['teamSpeed','Ritmo da equipe','Aumenta a velocidade dos ajudantes',32],
@@ -97,27 +97,47 @@ function harvest(tree,wanted){
  return amount;
 }
 function save(){try{localStorage.setItem('rei-das-bolota-v1',JSON.stringify(state));}catch{}}
-function stage(){return state.served>=6?3:state.served>=2?2:1;}
+const phaseHires=[['harvest'],['pack','carry','stock','sales','special'],['extra-harvest','extra-pack','extra-carry','extra-sales']];
+function phaseProgress(phase){
+ const required=['van','plant','playerSpeed','teamSpeed'].map(id=>Number(state.owned[id])>=phase);
+ required.push(...phaseHires[phase-1].map(id=>!!state.owned[id]));
+ if(phase===1)required.push(!!state.owned.shop);
+ return {done:required.filter(Boolean).length,total:required.length};
+}
+function stage(){
+ for(const phase of [1,2]){
+  const progress=phaseProgress(phase);
+  if(progress.done<progress.total)return phase;
+ }
+ return 3;
+}
+function unlockStage(id){
+ const index=phaseHires.findIndex(roles=>roles.includes(id));
+ return index<0?1:index+1;
+}
 const extraRoles=['harvest','pack','carry','sales'];
 function hiredCount(id){
  if(id==='harvest'&&state.owned.special)return Number(!!state.owned['extra-harvest']);
  return Number(!!state.owned[id])+Number(!!state.owned['extra-'+id]);
 }
 const speedUpgrades=['playerSpeed','teamSpeed'];
+const leveledUpgrades=['van',...speedUpgrades];
 function upgradeLevel(id){return Number(state.owned[id])||0;}
 function quote(id,base){
  if(id==='plant')return base+24*planted();
- if(speedUpgrades.includes(id))return Math.round(base*1.8**upgradeLevel(id));
+ if(leveledUpgrades.includes(id))return Math.round(base*1.8**upgradeLevel(id));
  return Math.round(base*(id.startsWith('extra-')?1.65:hires.some(h=>h[0]===id)?1+(stage()-1)*.25:1));
 }
 function canBuy(id,base){
- if(id==='plant')return planted()<3&&state.cash>=quote(id,base);
- if(speedUpgrades.includes(id))return upgradeLevel(id)<3&&state.cash>=quote(id,base)&&(id!=='teamSpeed'||hires.some(([role])=>hiredCount(role)>0));
- return !state.owned[id]&&state.cash>=quote(id,base)&&(
-  !id.startsWith('extra-')||(stage()>=3&&!!state.owned[id.slice(6)])
- );
+ const phase=stage();
+ if(state.cash<quote(id,base)||phase<unlockStage(id))return false;
+ if(id==='plant')return planted()<phase;
+ if(leveledUpgrades.includes(id)){
+  return upgradeLevel(id)<phase&&(id!=='teamSpeed'||hires.some(([role])=>hiredCount(role)>0));
+ }
+ return !state.owned[id];
 }
-function capacity(){return 80+50*(!!state.owned.van)+30*(!!state.owned.stock);}
+function capacity(){return 80+50*upgradeLevel('van')+30*(!!state.owned.stock);}
 setMap();
 const workers = {};
 for (const [id] of hires) workers[id]=[0,1].map(slot=>({x:van.x-slot*26,y:van.y+slot*14,step:0,t:0,walk:false}));
@@ -164,10 +184,8 @@ function orderSize(index, served){
 function sell(){
  const c=customers.find(v=>!v.leaving);
  if(!c || !c.arrived || state.counter<c.order) return false;
- const previousStage=stage();
  state.counter-=c.order;state.cash+=c.order*3;state.served++;c.leaving=true;
  if(c.kind==='freguesa')customerSpeech(c,'Cartaozinhooo');
- if(stage()!==previousStage){setMap();say('Novo cenário: '+maps[stage()-1].name+'!');save();return true;}
  say('Pedido entregue! +R$ '+c.order*3);save();return true;
 }
 function update(dt){
@@ -441,14 +459,20 @@ for(const [id,name,desc,price] of items){
  title.textContent=name;subtitle.textContent=desc;detail.append(title,subtitle);row.append(detail,button);offers.append(row);
  button.id='buy-'+id;button.addEventListener('click',()=>{
   if(!canBuy(id,price))return;
+  const previousStage=stage();
   state.cash-=quote(id,price);
   if(id==='plant'){const patch=orchard[3+planted()];patch.time=seedSeconds;patch.seed=true;state.owned.plant=planted()+1;}
-  else state.owned[id]=speedUpgrades.includes(id)?upgradeLevel(id)+1:true;say(id==='shop'?'A vendinha abriu!':name+' • melhoria adquirida');save();hud();
+  else state.owned[id]=leveledUpgrades.includes(id)?upgradeLevel(id)+1:true;
+  if(stage()!==previousStage){setMap();say('Novo cenário: '+maps[stage()-1].name+'!');}
+  else say(id==='shop'?'A vendinha abriu!':name+' • melhoria adquirida');
+  save();hud();
  });
 }
 function hud(){
  const hired=hires.reduce((sum,[id])=>sum+hiredCount(id),0);
  el('phase').textContent='Fase '+stage()+' • '+maps[stage()-1].name+(hired?' · Equipe '+hired:'');
+ const progress=phaseProgress(stage());
+ el('progress').textContent=progress.done===progress.total?'Todos os upgrades concluídos':progress.done+'/'+progress.total+' upgrades da fase';
  el('stats').textContent='R$ '+state.cash+'  ·  '+state.bags+'/3 sacos';
  let hint='Arraste na tela ou use WASD / setas.';
  if(state.total>0||state.fruit>0||state.bags>0){
@@ -457,8 +481,10 @@ function hud(){
  el('hint').textContent=elapsed<noticeAt?notice:hint;
  if(shop.open)for(const [id,,,price] of items){
   const b=el('buy-'+id);b.disabled=!canBuy(id,price);
+  if(stage()<unlockStage(id)&&!state.owned[id]){b.textContent='Fase '+unlockStage(id);continue;}
+  if((id==='plant'||leveledUpgrades.includes(id))&&upgradeLevel(id)>=stage()&&upgradeLevel(id)<3){b.textContent='Na próxima fase';continue;}
   if(id==='plant'){b.textContent=planted()===3?'Pomar completo':'R$ '+quote(id,price)+' · '+planted()+'/3';continue;}
-  if(speedUpgrades.includes(id)){
+  if(leveledUpgrades.includes(id)){
    const level=upgradeLevel(id);
    b.textContent=level===3?'Nível máximo':id==='teamSpeed'&&!hires.some(([role])=>hiredCount(role)>0)?'Contrate primeiro':'Nível '+(level+1)+' · R$ '+quote(id,price);
    continue;
@@ -496,6 +522,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
