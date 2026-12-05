@@ -191,19 +191,22 @@ function unlockSaleAudio(){
  } catch {}
 }
 addEventListener('pointerdown',unlockSaleAudio,{passive:true});
+addEventListener('pointerup',unlockSaleAudio,{capture:true,passive:true});
+addEventListener('touchend',unlockSaleAudio,{capture:true,passive:true});
+addEventListener('click',unlockSaleAudio,{capture:true});
 addEventListener('keydown',unlockSaleAudio);
 function saleChime(){
  if(saleAudio?.state!=='running')return;
  const start=saleAudio.currentTime;
  for(const [frequency,delay] of [[1047,0],[1568,.07]]){
   const at=start+delay, tone=saleAudio.createOscillator(), volume=saleAudio.createGain();
-  tone.type='sine';
+  tone.type='triangle';
   tone.frequency.value=frequency;
   volume.gain.setValueAtTime(.001,at);
-  volume.gain.exponentialRampToValueAtTime(.045,at+.01);
-  volume.gain.exponentialRampToValueAtTime(.001,at+.16);
+  volume.gain.exponentialRampToValueAtTime(.09,at+.012);
+  volume.gain.exponentialRampToValueAtTime(.001,at+.22);
   tone.connect(volume).connect(saleAudio.destination);
-  tone.start(at);tone.stop(at+.17);
+  tone.start(at);tone.stop(at+.23);
  }
 }
 function sell(){
@@ -567,6 +570,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
