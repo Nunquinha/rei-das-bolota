@@ -1,0 +1,19 @@
+const version = 'rei-das-bolota-offline-v1';
+const files = [
+ './','index.html','game.js','manifest.webmanifest','icons/180.png','icons/192.png','icons/512.png',
+ ...['protagonista','fregues','freguesa','ajudante-colheita','ajudante-especial','vo-colete-verde','vo-transporte','vo-jaqueta-azul','vo-balcao'].map(name=>'assets/'+name+'.png')
+];
+self.addEventListener('install', event => {
+ event.waitUntil(caches.open(version).then(cache => cache.addAll(files)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', event => {
+ event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k=>k.startsWith('rei-das-bolota-offline-')&&k!==version).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+});
+self.addEventListener('fetch', event => {
+ if(event.request.method!=='GET'||!event.request.url.startsWith(self.registration.scope))return;
+ if(event.request.mode==='navigate'){
+  event.respondWith(fetch(event.request).catch(()=>caches.match('index.html')));
+  return;
+ }
+ event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request)));
+});
