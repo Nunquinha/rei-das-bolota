@@ -4,20 +4,23 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 const el = id => document.getElementById(id);
 const shop = el('shop');
+const resetDialog = el('resetDialog');
 const keys = new Set();
 const W = 720, H = 850;
 const player = {x:340,y:440};
 const van = {x:550,y:490}, bagging = {x:325,y:460}, stall = {x:477,y:653};
-const trees = [{x:166,y:260},{x:370,y:258},{x:236,y:378},{x:551,y:265},{x:100,y:477},{x:167,y:633}];
+const trees = [{x:166,y:260},{x:370,y:258},{x:236,y:378},{x:551,y:265},{x:100,y:477},{x:167,y:633},{x:324,y:575}];
 const treeCapacity=30, regrowSeconds=45, seedSeconds=25;
 const pathStart = {x:687,y:780};
 const maps = [
  {name:'Pomar da família',ground:'#88b05f',edge:'#75a557',path:'#dcc18b',
-  trees:[[166,260],[370,258],[236,378],[551,265],[100,477],[167,633]],van:[550,490],bags:[325,460],stall:[477,653]},
+  trees:[[166,260],[370,258],[236,378],[551,265],[100,477],[167,633],[324,575]],van:[550,490],bags:[325,460],stall:[477,653]},
  {name:'Feira do bairro',ground:'#a7b779',edge:'#8f9c62',path:'#efd29e',
-  trees:[[119,268],[288,245],[191,410],[454,245],[96,545],[326,393]],van:[392,532],bags:[249,491],stall:[499,629]},
+  trees:[[119,268],[288,245],[191,410],[454,245],[96,545],[326,393],[290,654]],van:[392,532],bags:[249,491],stall:[499,629]},
  {name:'Pátio de distribuição',ground:'#8eb4a2',edge:'#6a9685',path:'#c9c8af',
-  trees:[[121,265],[293,290],[115,432],[470,254],[271,442],[100,607]],van:[547,430],bags:[375,409],stall:[470,621]}
+  trees:[[121,265],[293,290],[115,432],[470,254],[271,442],[100,607],[308,598]],van:[547,430],bags:[375,409],stall:[470,621]},
+ {name:'Central das Bolotas',ground:'#a0ba83',edge:'#6d9364',path:'#e7c4a0',
+  trees:[[104,247],[247,246],[163,411],[374,247],[255,419],[96,580],[325,548]],van:[528,455],bags:[258,495],stall:[496,650]}
 ];
 function place(point,[x,y]){Object.assign(point,{x,y});}
 function setMap(){
@@ -78,7 +81,7 @@ for (const id of ['protagonista','fregues','freguesa',...hires.map(h=>h[4])]) {
  };
  img.src = (window.gameAssets || {})[id] || 'assets/'+id+'.png';
 }
-const empty = {cash:0,fruit:0,bags:0,stock:0,counter:0,served:0,total:0,loose:0,ready:0,owned:{}};
+const empty = {difficulty:"easy",cash:0,fruit:0,bags:0,stock:0,counter:0,served:0,total:0,loose:0,ready:0,owned:{}};
 let state = structuredClone(empty);
 try { const saved=JSON.parse(localStorage.getItem('rei-das-bolota-v1')); if(saved) state={...state,...saved}; } catch {}
 let orchard = trees.map((_,i)=>{
@@ -86,7 +89,7 @@ let orchard = trees.map((_,i)=>{
  return saved?{...saved}:{fruit:i<3?treeCapacity:0,time:0};
 });
 state.orchard=orchard;
-function planted(){return Math.min(3,Number(state.owned.plant)||0);}
+function planted(){return Math.min(maps.length,Number(state.owned.plant)||0);}
 function activeTrees(){return trees.slice(0,3+planted());}
 function harvest(tree,wanted){
  const patch=orchard[trees.indexOf(tree)];
@@ -97,7 +100,7 @@ function harvest(tree,wanted){
  return amount;
 }
 function save(){try{localStorage.setItem('rei-das-bolota-v1',JSON.stringify(state));}catch{}}
-const phaseHires=[['harvest'],['pack','carry','stock','sales','special'],['extra-harvest','extra-pack','extra-carry','extra-sales']];
+const phaseHires=[['harvest'],['pack','carry','stock','sales','special'],['extra-harvest','extra-pack','extra-carry','extra-sales'],[]];
 function phaseProgress(phase){
  const required=['van','plant','playerSpeed','teamSpeed'].map(id=>Number(state.owned[id])>=phase);
  required.push(...phaseHires[phase-1].map(id=>!!state.owned[id]));
@@ -105,11 +108,11 @@ function phaseProgress(phase){
  return {done:required.filter(Boolean).length,total:required.length};
 }
 function stage(){
- for(const phase of [1,2]){
+ for(let phase=1;phase<maps.length;phase++){
   const progress=phaseProgress(phase);
   if(progress.done<progress.total)return phase;
  }
- return 3;
+ return maps.length;
 }
 function unlockStage(id){
  const index=phaseHires.findIndex(roles=>roles.includes(id));
@@ -124,9 +127,10 @@ const speedUpgrades=['playerSpeed','teamSpeed'];
 const leveledUpgrades=['van',...speedUpgrades];
 function upgradeLevel(id){return Number(state.owned[id])||0;}
 function quote(id,base){
- if(id==='plant')return base+24*planted();
- if(leveledUpgrades.includes(id))return Math.round(base*1.8**upgradeLevel(id));
- return Math.round(base*(id.startsWith('extra-')?1.65:hires.some(h=>h[0]===id)?1+(stage()-1)*.25:1));
+ const multiplier=(state.difficulty==='hard'?[1.15,1.9,3.15,4.25]:[1,1.45,2.1,3])[stage()-1];
+ if(id==='plant')return Math.round((base+24*planted())*multiplier);
+ if(leveledUpgrades.includes(id))return Math.round(base*1.8**upgradeLevel(id)*multiplier);
+ return Math.round(base*(id.startsWith('extra-')?1.65*multiplier:hires.some(h=>h[0]===id)?multiplier:1));
 }
 function canBuy(id,base){
  const phase=stage();
@@ -145,7 +149,7 @@ const customers = [];
 const salesLines=['Terrivê','Nossa tá uma BOOLA'];
 let nextSalesLine=62, salesLineIndex=0, speech=null;
 const playerLines=['Quando vi já estava Rico','Ahhhh pela mor de Deus','Amariiiirrrdooooo.','SHALOM'];
-let nextPlayerLine=18, playerLineIndex=0, playerSpeech=null;
+let nextPlayerLine=10, playerLineIndex=0, playerSpeech=null;
 const harvestLines=['Fica a vontadee.','Aiii que belezinhaaa.','ALEEEE'];
 let nextHarvestLine=48, harvestLineIndex=0, harvestSpeech=null;
 const stockLines=['Vammooo Loé','Vaii curintia.'];
@@ -154,14 +158,14 @@ const packLines=['Vou na Academiaaa:','Passo Renew pra ficar novinha.'];
 let nextPackLine=90, packLineIndex=0, packSpeech=null;
 const carryLines=['Tá nascendo matinho bora tirar','Queeeem?????'];
 let nextCarryLine=104, carryLineIndex=0, carrySpeech=null;
-let next=0, sequence=0, elapsed=0, nextSpeechAt=18+Math.random()*7, notice='', noticeAt=0, playerWalk=false, facing=1, action=0;
+let next=0, sequence=0, elapsed=0, nextSpeechAt=10+Math.random()*5, notice='', noticeAt=0, playerWalk=false, facing=1, action=0;
 function speechReady(){return elapsed>=nextSpeechAt;}
 function scheduleSpeech(){
- nextSpeechAt=elapsed+35+Math.random()*15;
- return elapsed+85+Math.random()*45;
+ nextSpeechAt=elapsed+17+Math.random()*9;
+ return elapsed+38+Math.random()*23;
 }
 function customerSpeech(customer,text){
- if(!speechReady()||Math.random()>=.28)return;
+ if(!speechReady()||Math.random()>=.42)return;
  scheduleSpeech();
  customer.speech={text,until:elapsed+4};
 }
@@ -176,9 +180,10 @@ function deposit(){
  if(state.stock+10>capacity()) return false;
  state.stock+=10;state.cash+=12;state.total++;save();return true;
 }
-function restock(){const n=Math.min(state.stock,40-state.counter);state.stock-=n;state.counter+=n;return n;}
+function restock(){const n=Math.max(0,Math.min(state.stock,(stage()===4?60:40)-state.counter));state.stock-=n;state.counter+=n;return n;}
+function customerPatience(){return state.difficulty==="hard"?30:50;}
 function orderSize(index, served){
- const sizes=served>=6?[10,25,15,35,40]:served>=2?[10,15,8,20,30]:[6,8,4,10,5];
+ const sizes=stage()===4?[15,30,45,20,50]:served>=6?[10,25,15,35,40]:served>=2?[10,15,8,20,30]:[6,8,4,10,5];
  return sizes[index%sizes.length];
 }
 let saleAudio;
@@ -313,7 +318,7 @@ function update(dt){
    }
    if(!c.leaving&&c.arrived&&spot===1){
     c.waiting=(c.waiting||0)+dt;
-    if(c.waiting>=38){
+    if(c.waiting>=customerPatience()){
      c.leaving=true;c.angry=true;c.arrived=false;c.speech=null;
      say('O freguês cansou de esperar!');
     }
@@ -412,6 +417,21 @@ function actor(p,kind,walk=false,isPlayer=false){
  if(isPlayer&&state.bags){round(16,-45,28,29,9,'#844934');for(const [x,y] of [[22,-32],[35,-32],[29,-24]])orange(x,y,7);}
  ctx.restore();
 }
+function drawDestination(){
+ const order=customers.find(customer=>!customer.leaving);
+ let target;
+ if(state.bags&&state.stock+10<=capacity())target=van;
+ else if(state.owned.shop&&order&&state.stock+state.counter>=order.order)target=stall;
+ else target=activeTrees().filter(tree=>orchard[trees.indexOf(tree)].fruit>0)
+  .reduce((closest,tree)=>!closest||dist(player,tree)<dist(player,closest)?tree:closest,null);
+ if(!target||dist(player,target)<42)return;
+ ctx.save();
+ ctx.strokeStyle='rgba(255,246,163,.8)';
+ ctx.lineWidth=2.5;
+ ctx.setLineDash([4,5]);
+ ctx.beginPath();ctx.ellipse(target.x,target.y+9,34,13,0,0,Math.PI*2);ctx.stroke();
+ ctx.restore();
+}
 function draw(){
  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
  const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -433,12 +453,18 @@ function draw(){
    for(let j=0;j<4;j++)round(x-39+j*19,309,20,23,4,j%2?'#ffe8b6':'#a96b79');
   }
  }
+ if(stage()===4){
+  round(427,264,242,98,11,'#aa6642');round(415,248,266,31,7,'#785344');
+  for(const x of [455,522,590,655])round(x-14,294,28,60,3,'#ffdba5');
+  label('Central das Bolotas',547,233);
+ }
  if(stage()===3){
   round(491,290,172,70,8,'#47796b');round(479,271,196,32,7,'#335b57');
   for(const x of [518,577,633])round(x-18,313,36,47,3,'#c4d9bb');
   label('Galpão',576,258);
  }
  for(const [x,y] of [[78,185],[600,278],[675,398],[86,666],[188,755],[615,150]]){oval(x,y,24,11,'#69934f');oval(x+10,y-7,19,12,'#518448');oval(x-10,y-8,15,12,'#60984d');}
+ drawDestination();
  const objects=activeTrees().map(t=>[t.y,()=>treeArt(t)]);
  objects.push([van.y,vanArt],[stall.y,stallArt],[bagging.y,()=>{
   if(!state.owned.harvest&&!state.owned.special&&!state.owned.pack)return;
@@ -454,7 +480,7 @@ function draw(){
  for(const c of customers)objects.push([c.y,()=>{
   actor(c,c.kind,!c.arrived);
   if(!c.leaving&&c.arrived){
-   const impatient=(c.waiting||0)>=30;
+   const impatient=(c.waiting||0)>=customerPatience()-8;
    label((impatient?'⌛ ':'🍊 × ')+c.order,c.x,c.y-105,impatient?'#ffa38e':'#ffda78');
   }
   if(c.angry)label('😠',Math.min(W-25,c.x),c.y-105,'#ffa38e');
@@ -525,11 +551,11 @@ function hud(){
  if(shop.open)for(const [id,,,price] of items){
   const b=el('buy-'+id);b.disabled=!canBuy(id,price);
   if(stage()<unlockStage(id)&&!state.owned[id]){b.textContent='Fase '+unlockStage(id);continue;}
-  if((id==='plant'||leveledUpgrades.includes(id))&&upgradeLevel(id)>=stage()&&upgradeLevel(id)<3){b.textContent='Na próxima fase';continue;}
-  if(id==='plant'){b.textContent=planted()===3?'Pomar completo':'R$ '+quote(id,price)+' · '+planted()+'/3';continue;}
+  if((id==='plant'||leveledUpgrades.includes(id))&&upgradeLevel(id)>=stage()&&upgradeLevel(id)<maps.length){b.textContent='Na próxima fase';continue;}
+  if(id==='plant'){b.textContent=planted()===maps.length?'Pomar completo':'R$ '+quote(id,price)+' · '+planted()+'/'+maps.length;continue;}
   if(leveledUpgrades.includes(id)){
    const level=upgradeLevel(id);
-   b.textContent=level===3?'Nível máximo':id==='teamSpeed'&&!hires.some(([role])=>hiredCount(role)>0)?'Contrate primeiro':'Nível '+(level+1)+' · R$ '+quote(id,price);
+   b.textContent=level===maps.length?'Nível máximo':id==='teamSpeed'&&!hires.some(([role])=>hiredCount(role)>0)?'Contrate primeiro':'Nível '+(level+1)+' · R$ '+quote(id,price);
    continue;
   }
   if(id.startsWith('extra-')&&stage()<3){b.textContent='Fase 3';continue;}
@@ -537,15 +563,25 @@ function hud(){
   b.textContent=state.owned[id]?'Adquirido':'R$ '+quote(id,price);
  }
 }
+const mode=el('difficulty');
+mode.value=state.difficulty==='hard'?'hard':'easy';
+mode.onchange=()=>{state.difficulty=mode.value==='hard'?'hard':'easy';save();hud();};
 el('store').onclick=()=>{keys.clear();stick=null;shop.showModal();hud();};
 el('close').onclick=()=>shop.close();
+el('reset').onclick=()=>{shop.close();resetDialog.showModal();};
+el('cancelReset').onclick=()=>{resetDialog.close();shop.showModal();};
+el('confirmReset').onclick=()=>{
+ state={...structuredClone(empty),difficulty:state.difficulty};
+ save();
+ window.location.reload();
+};
 shop.addEventListener('click',event=>{
  if(event.target!==shop)return;
  const bounds=shop.getBoundingClientRect();
  if(event.clientX<bounds.left||event.clientX>=bounds.right||event.clientY<bounds.top||event.clientY>=bounds.bottom)shop.close();
 });
 const controls=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!shop.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!shop.open&&!resetDialog.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 addEventListener('blur',()=>{keys.clear();stick=null;});
 canvas.onpointerdown=e=>{if(stick)return;canvas.setPointerCapture(e.pointerId);stick={id:e.pointerId,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY};};
@@ -561,7 +597,7 @@ addEventListener('resize',resize);resize();
 let last=0, nextHud=0;
 function frame(now){
  const dt=Math.min(.04,(now-(last||now))/1000);last=now;
- if(!shop.open)update(dt);
+ if(!shop.open&&!resetDialog.open)update(dt);
  if(now>=nextHud){hud();nextHud=now+120;}
  draw();requestAnimationFrame(frame);
 }
@@ -570,6 +606,9 @@ requestAnimationFrame(frame);
 
 
 })();
+
+
+
 
 
 
