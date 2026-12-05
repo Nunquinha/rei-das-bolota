@@ -181,12 +181,37 @@ function orderSize(index, served){
  const sizes=served>=6?[10,25,15,35,40]:served>=2?[10,15,8,20,30]:[6,8,4,10,5];
  return sizes[index%sizes.length];
 }
+let saleAudio;
+function unlockSaleAudio(){
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)return;
+ try {
+  saleAudio ||= new Audio();
+  if(saleAudio.state==='suspended'||saleAudio.state==='interrupted')saleAudio.resume().catch(()=>{});
+ } catch {}
+}
+addEventListener('pointerdown',unlockSaleAudio,{passive:true});
+addEventListener('keydown',unlockSaleAudio);
+function saleChime(){
+ if(saleAudio?.state!=='running')return;
+ const start=saleAudio.currentTime;
+ for(const [frequency,delay] of [[1047,0],[1568,.07]]){
+  const at=start+delay, tone=saleAudio.createOscillator(), volume=saleAudio.createGain();
+  tone.type='sine';
+  tone.frequency.value=frequency;
+  volume.gain.setValueAtTime(.001,at);
+  volume.gain.exponentialRampToValueAtTime(.15,at+.01);
+  volume.gain.exponentialRampToValueAtTime(.001,at+.16);
+  tone.connect(volume).connect(saleAudio.destination);
+  tone.start(at);tone.stop(at+.17);
+ }
+}
 function sell(){
  const c=customers.find(v=>!v.leaving);
  if(!c || !c.arrived || state.counter<c.order) return false;
  state.counter-=c.order;state.cash+=c.order*3;state.served++;c.leaving=true;
  if(c.kind==='freguesa')customerSpeech(c,'Cartaozinhooo');
- say('Pedido entregue! +R$ '+c.order*3);save();return true;
+ saleChime();say('Pedido entregue! +R$ '+c.order*3);save();return true;
 }
 function update(dt){
  elapsed+=dt;
@@ -531,6 +556,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
