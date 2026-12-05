@@ -200,7 +200,7 @@ function saleChime(){
   tone.type='sine';
   tone.frequency.value=frequency;
   volume.gain.setValueAtTime(.001,at);
-  volume.gain.exponentialRampToValueAtTime(.15,at+.01);
+  volume.gain.exponentialRampToValueAtTime(.045,at+.01);
   volume.gain.exponentialRampToValueAtTime(.001,at+.16);
   tone.connect(volume).connect(saleAudio.destination);
   tone.start(at);tone.stop(at+.17);
@@ -307,6 +307,13 @@ function update(dt){
    if(!c.leaving&&c.arrived&&spot===1&&!c.greeted){
     c.greeted=true;
     if(c.kind==='fregues')customerSpeech(c,'Da um desconto ai Sogrão');
+   }
+   if(!c.leaving&&c.arrived&&spot===1){
+    c.waiting=(c.waiting||0)+dt;
+    if(c.waiting>=38){
+     c.leaving=true;c.angry=true;c.arrived=false;c.speech=null;
+     say('O freguês cansou de esperar!');
+    }
    }
    if(c.leaving&&c.arrived){customers.splice(i,1);i--;}
   }
@@ -443,7 +450,11 @@ function draw(){
  }
  for(const c of customers)objects.push([c.y,()=>{
   actor(c,c.kind,!c.arrived);
-  if(!c.leaving&&c.arrived)label('🍊 × '+c.order,c.x,c.y-105,'#ffda78');
+  if(!c.leaving&&c.arrived){
+   const impatient=(c.waiting||0)>=30;
+   label((impatient?'⌛ ':'🍊 × ')+c.order,c.x,c.y-105,impatient?'#ffa38e':'#ffda78');
+  }
+  if(c.angry)label('😠',Math.min(W-25,c.x),c.y-105,'#ffa38e');
   if(c.speech&&elapsed<c.speech.until)label(c.speech.text,Math.min(W-110,c.x),c.y-(c.leaving?105:134),'#ffda78');
  }]);
  objects.sort((a,b)=>a[0]-b[0]);for(const [,render] of objects)render();
@@ -556,6 +567,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
