@@ -145,7 +145,7 @@ const customers = [];
 const salesLines=['Terrivê','Nossa tá uma BOOLA'];
 let nextSalesLine=62, salesLineIndex=0, speech=null;
 const playerLines=['Quando vi já estava Rico','Ahhhh pela mor de Deus','Amariiiirrrdooooo.'];
-let nextPlayerLine=34, playerLineIndex=0, playerSpeech=null;
+let nextPlayerLine=18, playerLineIndex=0, playerSpeech=null;
 const harvestLines=['Fica a vontadee.','Aiii que belezinhaaa.','ALEEEE'];
 let nextHarvestLine=48, harvestLineIndex=0, harvestSpeech=null;
 const stockLines=['Vammooo Loé','Vaii curintia.'];
@@ -154,7 +154,7 @@ const packLines=['Vou na Academiaaa:','Passo Renew pra ficar novinha.'];
 let nextPackLine=90, packLineIndex=0, packSpeech=null;
 const carryLines=['Tá nascendo matinho bora tirar','Queeeem?????'];
 let nextCarryLine=104, carryLineIndex=0, carrySpeech=null;
-let next=0, sequence=0, elapsed=0, nextSpeechAt=70+Math.random()*35, notice='', noticeAt=0, playerWalk=false, facing=1, action=0;
+let next=0, sequence=0, elapsed=0, nextSpeechAt=18+Math.random()*7, notice='', noticeAt=0, playerWalk=false, facing=1, action=0;
 function speechReady(){return elapsed>=nextSpeechAt;}
 function scheduleSpeech(){
  nextSpeechAt=elapsed+80+Math.random()*45;
@@ -163,7 +163,7 @@ function scheduleSpeech(){
 function customerSpeech(customer,text){
  if(!speechReady()||Math.random()>=.12)return;
  scheduleSpeech();
- customer.speech={text,until:elapsed+3};
+ customer.speech={text,until:elapsed+4};
 }
 function say(message){notice=message;noticeAt=elapsed+2.8;}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
@@ -197,27 +197,27 @@ function update(dt){
   ['carry',nextCarryLine,state.owned.carry],['sales',nextSalesLine,state.owned.sales]
  ].filter(([,due,active])=>active&&elapsed>=due).sort((a,b)=>a[1]-b[1])[0]?.[0]:null;
  if(dialogueTurn==='player'){
-  playerSpeech={text:playerLines[playerLineIndex++%playerLines.length],until:elapsed+3};
+  playerSpeech={text:playerLines[playerLineIndex++%playerLines.length],until:elapsed+4};
   nextPlayerLine=scheduleSpeech();
  }
  if(dialogueTurn==='harvest'){
-  harvestSpeech={worker:workers[harvestRole][0],text:harvestLines[harvestLineIndex++%harvestLines.length],until:elapsed+3};
+  harvestSpeech={worker:workers[harvestRole][0],text:harvestLines[harvestLineIndex++%harvestLines.length],until:elapsed+4};
   nextHarvestLine=scheduleSpeech();
  }
  if(dialogueTurn==='stock'){
-  stockSpeech={worker:workers.stock[0],text:stockLines[stockLineIndex++%stockLines.length],until:elapsed+3};
+  stockSpeech={worker:workers.stock[0],text:stockLines[stockLineIndex++%stockLines.length],until:elapsed+4};
   nextStockLine=scheduleSpeech();
  }
  if(dialogueTurn==='pack'){
-  packSpeech={worker:workers.pack[0],text:packLines[packLineIndex++%packLines.length],until:elapsed+3};
+  packSpeech={worker:workers.pack[0],text:packLines[packLineIndex++%packLines.length],until:elapsed+4};
   nextPackLine=scheduleSpeech();
  }
  if(dialogueTurn==='carry'){
-  carrySpeech={worker:workers.carry[0],text:carryLines[carryLineIndex++%carryLines.length],until:elapsed+3};
+  carrySpeech={worker:workers.carry[0],text:carryLines[carryLineIndex++%carryLines.length],until:elapsed+4};
   nextCarryLine=scheduleSpeech();
  }
  if(dialogueTurn==='sales'){
-  speech={worker:workers.sales[0],text:salesLines[salesLineIndex++%salesLines.length],until:elapsed+3};
+  speech={worker:workers.sales[0],text:salesLines[salesLineIndex++%salesLines.length],until:elapsed+4};
   nextSalesLine=scheduleSpeech();
  }
  for(const patch of orchard.slice(0,3+planted())){
@@ -522,6 +522,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
