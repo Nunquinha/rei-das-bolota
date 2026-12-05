@@ -157,11 +157,11 @@ let nextCarryLine=104, carryLineIndex=0, carrySpeech=null;
 let next=0, sequence=0, elapsed=0, nextSpeechAt=18+Math.random()*7, notice='', noticeAt=0, playerWalk=false, facing=1, action=0;
 function speechReady(){return elapsed>=nextSpeechAt;}
 function scheduleSpeech(){
- nextSpeechAt=elapsed+80+Math.random()*45;
- return elapsed+180+Math.random()*120;
+ nextSpeechAt=elapsed+35+Math.random()*15;
+ return elapsed+85+Math.random()*45;
 }
 function customerSpeech(customer,text){
- if(!speechReady()||Math.random()>=.12)return;
+ if(!speechReady()||Math.random()>=.28)return;
  scheduleSpeech();
  customer.speech={text,until:elapsed+4};
 }
@@ -327,12 +327,12 @@ function track(points,width,color){
 function treeArt(t){
  const {x,y}=t;
  const patch=orchard[trees.indexOf(t)];
- if(patch.seed){oval(x,y,28,11,'#9b7148');round(x-3,y-31,6,31,3,'#5e7c43');oval(x+8,y-28,12,6,'#4d9649');label('Muda • '+Math.ceil(patch.time)+' s',x,y+26);return;}
+ if(patch.seed){oval(x,y,28,11,'#9b7148');round(x-3,y-31,6,31,3,'#5e7c43');oval(x+8,y-28,12,6,'#4d9649');return;}
  oval(x+12,y-4,59,19,'#203d2850');
  round(x-8,y-75,16,74,6,'#805439');
  for(const [dx,dy,r,c] of [[-28,-67,34,'#2a6541'],[30,-68,39,'#2c7846'],[-7,-93,47,'#3f8e4c'],[14,-100,33,'#4c9c55'],[-21,-102,22,'#5cae59'],[0,-61,34,'#388546']])oval(x+dx,y+dy,r,r*.83,c);
  for(const [dx,dy] of [[-40,-72],[-26,-103],[-4,-66],[16,-103],[32,-79],[39,-60],[13,-49],[-12,-85]].slice(0,Math.ceil(patch.fruit/treeCapacity*8)))orange(x+dx,y+dy,7);
- label(patch.fruit?'Colher • '+patch.fruit:'Rebrotando • '+Math.ceil(patch.time)+' s',x,y+26);
+ if(patch.fruit)label('Colher • '+patch.fruit,x,y+26);
 }
 function vanArt(){
  const {x,y}=van;
@@ -473,6 +473,10 @@ function hud(){
  el('phase').textContent='Fase '+stage()+' • '+maps[stage()-1].name+(hired?' · Equipe '+hired:'');
  const progress=phaseProgress(stage());
  el('progress').textContent=progress.done===progress.total?'Todos os upgrades concluídos':progress.done+'/'+progress.total+' upgrades da fase';
+ const timer=el('orchardTimer');
+ const waiting=orchard.slice(0,3+planted()).filter(patch=>patch.time>0).sort((a,b)=>a.time-b.time)[0];
+ timer.hidden=!waiting;
+ if(waiting)timer.textContent=(waiting.seed?'Muda':'Rebrota')+' · '+Math.ceil(waiting.time)+' s';
  el('stats').textContent='R$ '+state.cash+'  ·  '+state.bags+'/3 sacos';
  let hint='Arraste na tela ou use WASD / setas.';
  if(state.total>0||state.fruit>0||state.bags>0){
@@ -496,6 +500,11 @@ function hud(){
 }
 el('store').onclick=()=>{keys.clear();stick=null;shop.showModal();hud();};
 el('close').onclick=()=>shop.close();
+shop.addEventListener('click',event=>{
+ if(event.target!==shop)return;
+ const bounds=shop.getBoundingClientRect();
+ if(event.clientX<bounds.left||event.clientX>=bounds.right||event.clientY<bounds.top||event.clientY>=bounds.bottom)shop.close();
+});
 const controls=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!shop.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -522,6 +531,8 @@ requestAnimationFrame(frame);
 
 
 })();
+
+
 
 
 
