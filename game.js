@@ -127,7 +127,7 @@ const speedUpgrades=['playerSpeed','teamSpeed'];
 const leveledUpgrades=['van',...speedUpgrades];
 function upgradeLevel(id){return Number(state.owned[id])||0;}
 function quote(id,base){
- const multiplier=(state.difficulty==='hard'?[1.15,1.9,3.15,4.25]:[1,1.45,2.1,3])[stage()-1];
+ const multiplier=1.35*(state.difficulty==='hard'?[1.15,1.9,3.15,4.25]:[1,1.45,2.1,3])[stage()-1];
  if(id==='plant')return Math.round((base+24*planted())*multiplier);
  if(leveledUpgrades.includes(id))return Math.round(base*1.8**upgradeLevel(id)*multiplier);
  return Math.round(base*(id.startsWith('extra-')?1.65*multiplier:hires.some(h=>h[0]===id)?multiplier:1));
@@ -633,6 +633,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
