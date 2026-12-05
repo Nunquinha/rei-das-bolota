@@ -144,7 +144,7 @@ for (const [id] of hires) workers[id]=[0,1].map(slot=>({x:van.x-slot*26,y:van.y+
 const customers = [];
 const salesLines=['Terrivê','Nossa tá uma BOOLA'];
 let nextSalesLine=62, salesLineIndex=0, speech=null;
-const playerLines=['Quando vi já estava Rico','Ahhhh pela mor de Deus','Amariiiirrrdooooo.'];
+const playerLines=['Quando vi já estava Rico','Ahhhh pela mor de Deus','Amariiiirrrdooooo.','SHALOM'];
 let nextPlayerLine=18, playerLineIndex=0, playerSpeech=null;
 const harvestLines=['Fica a vontadee.','Aiii que belezinhaaa.','ALEEEE'];
 let nextHarvestLine=48, harvestLineIndex=0, harvestSpeech=null;
@@ -570,6 +570,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
