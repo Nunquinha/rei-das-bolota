@@ -52,10 +52,10 @@ function selectedPaint(){return state.paint||'paint-white';}
 function ownsPaint(id){return id==='paint-white'||!!state.owned[id];}
 const staffUpgrades = {
  'staff-harvest':['Tesoura de colheita','Sua sogra colhe mais laranjas por viagem',80,'harvest'],
- 'staff-pack':['Bancada dupla','A vó de verde monta mais sacos por rodada',105,'pack'],
+ 'staff-pack':['Bancada dupla','Mais sacos por rodada e menos cochilos',105,'pack'],
  'staff-carry':['Carrinho reforçado','O vô listrado carrega mais sacos por viagem',135,'carry'],
  'staff-stock':['Prateleiras da van','O vô de azul ganha espaço na van e na banca',150,'stock'],
- 'staff-sales':['Caderninho de pedidos','A vó do balcão atende em ciclos mais rápidos',165,'sales'],
+ 'staff-sales':['Caderninho de pedidos','Atendimento mais rápido e menos cochilos',165,'sales'],
  'staff-nails':['Cesta da Cirda','A Cirda traz mais laranjas por viagem',95,'nails']
 };
 function staffLevel(role){
@@ -290,6 +290,9 @@ const grandparents=['pack','carry','stock','sales'];
 const breakCorners=[{x:74,y:730},{x:654,y:323},{x:79,y:328},{x:652,y:724}];
 const distracted=new Map();
 let nextBreakAt=18;
+function napChance(role){
+ return role==='pack'||role==='sales'?[1,.6,.25][staffLevel(role)]:1;
+}
 function updateBreak(dt){
  for(const [worker,corner] of distracted){
   worker.walk=!move(worker,corner,82,dt);
@@ -304,10 +307,11 @@ function updateBreak(dt){
  if(!available.length||!grandparents.some(id=>hiredCount(id)>0)){nextBreakAt=elapsed+18;return;}
  if(elapsed<nextBreakAt)return;
  const role=available[Math.floor(Math.random()*available.length)];
+ nextBreakAt=elapsed+16+Math.random()*13;
+ if(Math.random()>=napChance(role))return;
  const occupied=new Set(distracted.values());
  const free=breakCorners.filter(corner=>!occupied.has(corner));
  distracted.set(workers[role][0],free[Math.floor(Math.random()*free.length)]);
- nextBreakAt=elapsed+16+Math.random()*13;
  say(hires.find(([id])=>id===role)[1]+' se distraiu. Chegue perto para chamar!');
 }
 function collectForTeam(tree,id){
@@ -914,6 +918,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
