@@ -316,6 +316,11 @@ function collectForTeam(tree,id){
   state.loose+=harvest(tree,patch.fruit);
   patch.time=70;patch.stump=true;
   say('A Cirda derrubou um pé! Chegue perto para replantar.');
+  playerSpeech={text:'Corta essa unha Beatriz pela Mor de Deus!!',until:elapsed+4};
+  nextPlayerLine=scheduleSpeech();
+  harvestSpeech=cirdaSpeech=stockSpeech=packSpeech=carrySpeech=speech=null;
+  if(patrol)patrol.speech=null;
+  for(const customer of customers)customer.speech=null;
   save();
   return;
  }
@@ -742,7 +747,7 @@ function draw(){
  }]);
  objects.sort((a,b)=>a[0]-b[0]);for(const [,render] of objects)render();
  if(playerSpeech&&elapsed<playerSpeech.until){
-  label(playerSpeech.text,Math.max(115,Math.min(W-115,player.x)),player.y-138,'#ffdc80');
+  label(playerSpeech.text.replace("Beatriz ","Beatriz\n"),Math.max(115,Math.min(W-115,player.x)),player.y-138,'#ffdc80');
  }
  if(cirdaSpeech&&elapsed<cirdaSpeech.until){
   const {worker,text}=cirdaSpeech;
@@ -897,6 +902,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
