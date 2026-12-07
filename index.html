@@ -37,7 +37,7 @@ dialog p{line-height:1.45}
 #close,.reset-link{background:#293f31;color:var(--copy);border-color:#63745f;box-shadow:none}
 .difficulty{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 11px;color:var(--muted);font-size:14px}
 select{max-width:57%;color:var(--copy);background:#284d38;border:1px solid #677e63;padding:6px 8px}
-#offers{display:grid;gap:6px}
+#offers,#staffOffers{display:grid;gap:6px}.staff-upgrades{margin-top:14px}.staff-upgrades summary{cursor:pointer;font-weight:850;padding:9px 0;color:#ffe0a0}.staff-upgrades #staffOffers{margin-top:4px}
 article{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:8px 9px;background:#244534;border:1px solid #405d49;border-radius:10px}
 article strong{font-size:15px}
 article button{flex:none;max-width:45%;font-size:14px}
@@ -50,12 +50,9 @@ article small{margin-top:3px;color:#d4dec8}
 <header><div class="panel brand"><span class="brand-fruit" aria-hidden="true"></span><div><h1>REI DAS BOLOTA</h1><small id="phase"></small><small id="progress"></small></div></div><div class="panel stats"><span class="cash"><span aria-hidden="true">🪙</span> <span id="stats"></span></span><small id="bagsHud"></small><small id="cashGain" hidden></small><small id="orchardTimer" hidden></small></div></header>
 <canvas id="game" aria-label="Mapa do pomar. Use as setas, WASD ou arraste na tela para andar."></canvas>
 <footer><div class="panel" id="hint"></div><button id="store">Melhorias</button></footer>
-<dialog id="shop"><div class="shop-top"><h2>Melhorias</h2><button id="close">Fechar</button></div><label class="difficulty">Dificuldade <select id="difficulty"><option value="relaxed">modo sossegado</option><option value="easy">modo facer</option><option value="hard">modo dificer</option><option value="ruthless">modo sem dó</option></select></label><div id="offers"></div><button class="reset-link" id="reset">Recomeçar partida</button></dialog><dialog id="resetDialog"><h2>Recomeçar do zero?</h2><p>O dinheiro, os ajudantes e as melhorias desta partida serão apagados.</p><div class="reset-actions"><button id="cancelReset">Continuar jogando</button><button id="confirmReset">Recomeçar do zero</button></div></dialog>
-<script src="game.js?v=22"></script>
+<dialog id="shop"><div class="shop-top"><h2>Melhorias</h2><button id="close">Fechar</button></div><label class="difficulty">Dificuldade <select id="difficulty"><option value="relaxed">modo sossegado</option><option value="easy">modo facer</option><option value="hard">modo dificer</option><option value="ruthless">modo sem dó</option></select></label><div id="offers"></div><details class="staff-upgrades"><summary>Melhorias dos ajudantes</summary><div id="staffOffers"></div></details><button class="reset-link" id="reset">Recomeçar partida</button></dialog><dialog id="resetDialog"><h2>Recomeçar do zero?</h2><p>O dinheiro, os ajudantes e as melhorias desta partida serão apagados.</p><div class="reset-actions"><button id="cancelReset">Continuar jogando</button><button id="confirmReset">Recomeçar do zero</button></div></dialog>
+<script src="game.js?v=23"></script>
 <script>if('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(console.error);</script></html>
-
-
-
 
 
 

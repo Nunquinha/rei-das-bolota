@@ -49,8 +49,23 @@ const vanPaints={
 };
 function selectedPaint(){return state.paint||'paint-white';}
 function ownsPaint(id){return id==='paint-white'||!!state.owned[id];}
+const staffUpgrades = {
+ 'staff-harvest':['Tesoura de colheita','Sua sogra colhe mais laranjas por viagem',95,'harvest'],
+ 'staff-pack':['Bancada dupla','A vó de verde monta mais sacos por rodada',120,'pack'],
+ 'staff-carry':['Carrinho reforçado','O vô listrado carrega mais sacos por viagem',155,'carry'],
+ 'staff-stock':['Prateleiras da van','O vô de azul ganha espaço na van e na banca',170,'stock'],
+ 'staff-sales':['Caderninho de pedidos','A vó do balcão atende em ciclos mais rápidos',185,'sales'],
+ 'staff-nails':['Cesta da Cirda','A Cirda traz mais laranjas por viagem',110,'nails']
+};
+function staffLevel(role){
+ return upgradeLevel('staff-'+(role==='special'?'harvest':role));
+}
+function staffAvailable(role){
+ return role==='harvest'?(!!state.owned.harvest||!!state.owned.special):!!state.owned[role];
+}
 const items = [
  ['shop','Abrir a vendinha','Receba seus primeiros fregueses',24],
+ ['coffee','Cafezinho da equipe','Por 60 s a equipe anda mais rápido e não começa novos cochilos',75],
  ['van','Melhorar a van','Aumenta a capacidade em 50 laranjas por nível',68],
  ['plant','Plantar laranjeira','Plante um pé novo. Primeira safra em 25 s.',36],
  ['playerSpeed','Passo do patrão','Aumenta a velocidade do seu sogro',20],
@@ -152,12 +167,15 @@ const difficultyModes = {
 function difficulty(){return difficultyModes[state.difficulty]||difficultyModes.easy;}
 function quote(id,base){
  const multiplier=1.35*difficulty().prices[stage()-1];
+ if(staffUpgrades[id])return Math.round(base*multiplier*(1+upgradeLevel(id)*.8));
  if(id==='plant')return Math.round((base+24*planted())*multiplier*(1.5+.2*planted()));
  if(leveledUpgrades.includes(id))return Math.round(base*1.8**Math.min(3,upgradeLevel(id))*multiplier*(1.5+.2*upgradeLevel(id)));
  return Math.round(base*(id.startsWith('extra-')?1.65*multiplier:hires.some(h=>h[0]===id)?multiplier:1));
 }
 function canBuy(id,base){
  if(vanPaints[id])return selectedPaint()!==id&&(ownsPaint(id)||state.cash>=base);
+ if(staffUpgrades[id])return staffAvailable(staffUpgrades[id][3])&&upgradeLevel(id)<2&&state.cash>=quote(id,base);
+ if(id==='coffee')return !(state.coffee>0)&&state.cash>=base&&hires.some(([role])=>hiredCount(role)>0);
  const phase=stage();
  if(state.cash<quote(id,base)||phase<unlockStage(id))return false;
  if(id==='plant')return planted()<phase;
@@ -166,7 +184,7 @@ function canBuy(id,base){
  }
  return !state.owned[id];
 }
-function capacity(){return 80+50*upgradeLevel('van')+30*(!!state.owned.stock);}
+function capacity(){return 80+50*upgradeLevel('van')+30*(!!state.owned.stock)+20*staffLevel('stock');}
 setMap();
 const workers = {};
 for (const [id] of hires) workers[id]=[0,1].map(slot=>({x:van.x-slot*26,y:van.y+slot*14,step:0,t:0,walk:false}));
@@ -215,10 +233,10 @@ function depositReward(automatic){
 }
 function deposit(automatic=false){
  if(state.stock+10>capacity()) return false;
- state.stock+=10;earn(depositReward(automatic));state.total++;save();return true;
+ state.stock+=10;earn(depositReward(automatic));state.total++;return true;
 }
 function bagLimit(){return state.owned.cart?5:3;}
-function restock(){const n=Math.max(0,Math.min(state.stock,([40,40,40,60,80,100][stage()-1])-state.counter));state.stock-=n;state.counter+=n;return n;}
+function restock(){const n=Math.max(0,Math.min(state.stock,([40,40,40,60,80,100][stage()-1])+10*staffLevel('stock')-state.counter));state.stock-=n;state.counter+=n;return n;}
 function customerPatience(){return difficulty().patience;}
 function queuePosition(index){
  return {x:stall.x+44+index*54,y:stall.y+45+index*20};
@@ -258,9 +276,13 @@ function saleChime(){
 function sell(){
  const c=customers.find(v=>!v.leaving);
  if(!c || !c.arrived || state.counter<c.order) return false;
- state.counter-=c.order;earn(c.order*3);state.served++;c.leaving=true;
+ state.counter-=c.order;
+ state.quickSales=(c.waiting||0)<=customerPatience()*.4?(state.quickSales||0)+1:0;
+ const bonus=state.quickSales>=3?15+stage()*5:0;
+ if(bonus)state.quickSales=0;
+ earn(c.order*3+bonus);state.served++;c.leaving=true;
  if(c.kind==='freguesa')customerSpeech(c,'Cartaozinhooo');
- saleChime();say('Pedido entregue! +R$ '+c.order*3);save();return true;
+ saleChime();say(bonus?'Gorjeta por 3 atendimentos rápidos! +R$ '+bonus:'Pedido entregue! +R$ '+c.order*3);save();return true;
 }
 const grandparents=['pack','carry','stock','sales'];
 const breakCorners=[{x:74,y:730},{x:654,y:323},{x:79,y:328},{x:652,y:724}];
@@ -275,6 +297,7 @@ function updateBreak(dt){
    say('De volta ao trabalho!');
   }
  }
+ if(state.coffee>0)return;
  const available=grandparents.filter(id=>hiredCount(id)>0&&!distracted.has(workers[id][0]));
  if(!available.length||!grandparents.some(id=>hiredCount(id)>0)){nextBreakAt=elapsed+18;return;}
  if(elapsed<nextBreakAt)return;
@@ -295,11 +318,11 @@ function collectForTeam(tree,id){
   save();
   return;
  }
- const yieldPerTrip=id==='special'?20:id==='nails'?8:10;
+ const yieldPerTrip=(id==='special'?20:id==='nails'?8:10)+4*staffLevel(id);
  state.loose+=harvest(tree,Math.min(room,yieldPerTrip));
 }
-function packHarvest(){
- const bags=Math.min(8-state.ready,Math.floor(state.loose/10));
+function packHarvest(limit=8){
+ const bags=Math.min(limit,8-state.ready,Math.floor(state.loose/10));
  state.loose-=10*bags;
  state.ready+=bags;
 }
@@ -345,6 +368,7 @@ function updatePatrol(dt){
 }
 function update(dt){
  elapsed+=dt;
+ if(state.coffee>0)state.coffee=Math.max(0,state.coffee-dt);
  updatePatrol(dt);
  const harvestRole=state.owned.special?'special':'harvest';
  const dialogueTurn=speechReady()?[
@@ -417,10 +441,10 @@ function update(dt){
   const activeTree=a.tree||trees[slot];
   const stops={harvest:[activeTree,bagging],special:[activeTree,bagging],nails:[activeTree,bagging],pack:[bagging,{x:bagging.x+40,y:bagging.y+9}],carry:[bagging,{x:van.x+33,y:van.y+34}],stock:[{x:van.x+29,y:van.y+23},{x:stall.x+15,y:stall.y-56}],sales:[{x:stall.x-82,y:stall.y-28},{x:stall.x-54,y:stall.y+15}]}[id];
   const stop=stops[a.step], target={x:stop.x-slot*25,y:stop.y+slot*13};
-  a.walk=!move(a,target,(difficulty().speed+24*upgradeLevel("teamSpeed"))*(id==="nails"?.72:1),dt);
+  a.walk=!move(a,target,(difficulty().speed+24*upgradeLevel("teamSpeed"))*(id==="nails"?.72:1)*(state.coffee>0?1.28:1),dt);
   if(a.walk){a.t=0;continue;}
   a.t+=dt;
-  if(a.t<difficulty().workTime+(id==="nails"?.9:0)) continue;
+  if(a.t<difficulty().workTime/(id==="sales"?1+.55*staffLevel(id):1)+(id==="nails"?.9:0)) continue;
   a.t=0;a.step=1-a.step;
   if(a.step!==0){
    if(collects)collectForTeam(activeTree,id);
@@ -430,8 +454,14 @@ function update(dt){
    a.tree=null;
    if(!state.owned.pack)packHarvest();
   }
-  if(id==='pack'&&state.loose>=10&&state.ready<8){state.loose-=10;state.ready++;}
-  if(id==='carry'&&state.ready&&deposit(true))takeReadyBag();
+  if(id==='pack')packHarvest(1+staffLevel(id));
+  if(id==='carry'&&state.ready){
+   let delivered=0;
+   for(let bag=0;bag<1+staffLevel(id)&&state.ready&&deposit(true);bag++){
+    takeReadyBag();delivered++;
+   }
+   if(delivered)save();
+  }
   if(id==='stock') restock();
   if(id==='sales') sell();
   }
@@ -455,7 +485,7 @@ function update(dt){
    if(!c.leaving&&c.arrived&&spot===1){
     c.waiting=(c.waiting||0)+dt;
     if(c.waiting>=customerPatience()){
-     c.leaving=true;c.angry=true;c.arrived=false;c.speech=null;
+     c.leaving=true;c.angry=true;c.arrived=false;c.speech=null;state.quickSales=0;
      say('O freguês cansou de esperar!');
     }
    }
@@ -706,12 +736,19 @@ function draw(){
  }
 }
 const offers=el('offers');
-for(const [id,name,desc,price] of items){
+const allOffers=[...items,...Object.entries(staffUpgrades).map(([id,data])=>[id,...data])];
+for(const [id,name,desc,price] of allOffers){
  const row=document.createElement('article'), detail=document.createElement('div');
  const title=document.createElement('strong'), subtitle=document.createElement('small'), button=document.createElement('button');
- title.textContent=name;subtitle.textContent=desc;detail.append(title,subtitle);row.append(detail,button);offers.append(row);
+ title.textContent=name;subtitle.textContent=desc;detail.append(title,subtitle);row.append(detail,button);(staffUpgrades[id]?el("staffOffers"):offers).append(row);
  button.id='buy-'+id;button.addEventListener('click',()=>{
   if(!canBuy(id,price))return;
+  if(id==='coffee'){
+   state.cash-=price;state.coffee=60;say('Cafezinho servido!');save();hud();return;
+  }
+  if(staffUpgrades[id]){
+   state.cash-=quote(id,price);state.owned[id]=upgradeLevel(id)+1;say(name+' melhorado!');save();hud();return;
+  }
   if(vanPaints[id]){
    if(!ownsPaint(id)){state.cash-=price;state.owned[id]=true;}
    state.paint=id;save();hud();return;
@@ -749,8 +786,14 @@ function hud(){
   else if(activeTrees().every((_,i)=>orchard[i].fruit===0))hint='Pomar sem frutas. Aguarde a rebrota.';
  }
  el('hint').textContent=elapsed<noticeAt?notice:hint;
- if(shop.open)for(const [id,,,price] of items){
+ if(shop.open)for(const [id,,,price] of allOffers){
   const b=el('buy-'+id);b.disabled=!canBuy(id,price);
+  if(id==='coffee'){b.textContent=state.coffee>0?Math.ceil(state.coffee)+' s restantes':'R$ '+price;continue;}
+  if(staffUpgrades[id]){
+   const level=upgradeLevel(id);
+   b.textContent=level===2?'Nível máximo':staffAvailable(staffUpgrades[id][3])?'Nível '+(level+1)+' · R$ '+quote(id,price):'Contrate primeiro';
+   continue;
+  }
   if(vanPaints[id]){b.textContent=selectedPaint()===id?"Em uso":ownsPaint(id)?"Usar":"R$ "+price;continue;}
   if(stage()<unlockStage(id)&&!state.owned[id]){b.textContent='Fase '+unlockStage(id);continue;}
   if((id==='plant'||leveledUpgrades.includes(id))&&upgradeLevel(id)>=stage()&&upgradeLevel(id)<maps.length){b.textContent='Na próxima fase';continue;}
@@ -808,6 +851,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
