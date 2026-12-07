@@ -126,8 +126,15 @@ function hiredCount(id){
 const speedUpgrades=['playerSpeed','teamSpeed'];
 const leveledUpgrades=['van',...speedUpgrades];
 function upgradeLevel(id){return Number(state.owned[id])||0;}
+const difficultyModes = {
+ relaxed:{prices:[.85,1.2,1.65,2.4],patience:75,manualPay:12,autoPay:8,speed:96,workTime:.65},
+ easy:{prices:[1,1.45,2.1,3],patience:50,manualPay:10,autoPay:5,speed:88,workTime:.85},
+ hard:{prices:[1.15,1.9,3.15,4.25],patience:30,manualPay:8,autoPay:3,speed:72,workTime:1.2},
+ ruthless:{prices:[1.4,2.45,4,5.5],patience:23,manualPay:6,autoPay:2,speed:65,workTime:1.45}
+};
+function difficulty(){return difficultyModes[state.difficulty]||difficultyModes.easy;}
 function quote(id,base){
- const multiplier=1.35*(state.difficulty==='hard'?[1.15,1.9,3.15,4.25]:[1,1.45,2.1,3])[stage()-1];
+ const multiplier=1.35*difficulty().prices[stage()-1];
  if(id==='plant')return Math.round((base+24*planted())*multiplier);
  if(leveledUpgrades.includes(id))return Math.round(base*1.8**upgradeLevel(id)*multiplier);
  return Math.round(base*(id.startsWith('extra-')?1.65*multiplier:hires.some(h=>h[0]===id)?multiplier:1));
@@ -176,12 +183,16 @@ function move(p,target,speed,dt){
  if(d<=step){p.x=target.x;p.y=target.y;return true;}
  p.x+=(target.x-p.x)*step/d; p.y+=(target.y-p.y)*step/d; return false;
 }
-function deposit(){
+function depositReward(automatic){
+ if(!state.owned.shop)return 12;
+ return automatic?difficulty().autoPay:difficulty().manualPay;
+}
+function deposit(automatic=false){
  if(state.stock+10>capacity()) return false;
- state.stock+=10;state.cash+=12;state.total++;save();return true;
+ state.stock+=10;state.cash+=depositReward(automatic);state.total++;save();return true;
 }
 function restock(){const n=Math.max(0,Math.min(state.stock,(stage()===4?60:40)-state.counter));state.stock-=n;state.counter+=n;return n;}
-function customerPatience(){return state.difficulty==="hard"?30:50;}
+function customerPatience(){return difficulty().patience;}
 function orderSize(index, served){
  const sizes=stage()===4?[15,30,45,20,50]:served>=6?[10,25,15,35,40]:served>=2?[10,15,8,20,30]:[6,8,4,10,5];
  return sizes[index%sizes.length];
@@ -304,10 +315,10 @@ function update(dt){
   const activeTree=a.tree||trees[slot];
   const stops={harvest:[activeTree,bagging],special:[activeTree,bagging],pack:[bagging,{x:bagging.x+40,y:bagging.y+9}],carry:[bagging,{x:van.x+33,y:van.y+34}],stock:[{x:van.x+29,y:van.y+23},{x:stall.x+15,y:stall.y-56}],sales:[{x:stall.x-82,y:stall.y-28},{x:stall.x-54,y:stall.y+15}]}[id];
   const stop=stops[a.step], target={x:stop.x-slot*25,y:stop.y+slot*13};
-  a.walk=!move(a,target,94+30*upgradeLevel("teamSpeed"),dt);
+  a.walk=!move(a,target,difficulty().speed+24*upgradeLevel("teamSpeed"),dt);
   if(a.walk){a.t=0;continue;}
   a.t+=dt;
-  if(a.t<.55) continue;
+  if(a.t<difficulty().workTime) continue;
   a.t=0;a.step=1-a.step;
   if(a.step!==0){
    if(collects)state.loose+=harvest(activeTree,Math.min(80-state.loose,id==='special'?20:10));
@@ -318,7 +329,7 @@ function update(dt){
    if(!state.owned.pack){const n=Math.min(8-state.ready,Math.floor(state.loose/10));state.loose-=10*n;state.ready+=n;}
   }
   if(id==='pack'&&state.loose>=10&&state.ready<8){state.loose-=10;state.ready++;}
-  if(id==='carry'&&state.ready&&deposit()){state.ready--;}
+  if(id==='carry'&&state.ready&&deposit(true)){state.ready--;}
   if(id==='stock') restock();
   if(id==='sales') sell();
   }
@@ -357,7 +368,7 @@ function update(dt){
   if(state.fruit===10){state.fruit=0;state.bags++;say('Saquinho cheio! Leve até a van.');save();}
   action=.13;
  }else if(dist(player,van)<75){
-  if(state.bags&&deposit()){state.bags--;say('Saquinho carregado! +R$ 12');save();}
+  if(state.bags&&deposit()){state.bags--;say('Saquinho carregado! +R$ '+depositReward(false));save();}
   else if(state.bags) say('Van cheia! Leve laranjas para a banca.');
   action=.42;
  }else if(dist(player,bagging)<47&&state.ready&&state.bags<3){
@@ -591,8 +602,8 @@ function hud(){
  }
 }
 const mode=el('difficulty');
-mode.value=state.difficulty==='hard'?'hard':'easy';
-mode.onchange=()=>{state.difficulty=mode.value==='hard'?'hard':'easy';save();hud();};
+mode.value=Object.hasOwn(difficultyModes,state.difficulty)?state.difficulty:'easy';
+mode.onchange=()=>{state.difficulty=Object.hasOwn(difficultyModes,mode.value)?mode.value:'easy';save();hud();};
 el('store').onclick=()=>{keys.clear();stick=null;shop.showModal();hud();};
 el('close').onclick=()=>shop.close();
 el('reset').onclick=()=>{shop.close();resetDialog.showModal();};
@@ -633,6 +644,8 @@ requestAnimationFrame(frame);
 
 
 })();
+
+
 
 
 
