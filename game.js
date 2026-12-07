@@ -8,23 +8,23 @@ const resetDialog = el('resetDialog');
 const keys = new Set();
 const W = 720, H = 850;
 const player = {x:340,y:440};
-const van = {x:612,y:533}, bagging = {x:325,y:460}, stall = {x:477,y:653};
+const van = {x:612,y:533}, bagging = {x:323,y:482}, stall = {x:411,y:640};
 const trees = [{x:166,y:260},{x:370,y:258},{x:236,y:378},{x:551,y:265},{x:100,y:477},{x:167,y:633},{x:324,y:575},{x:195,y:578},{x:375,y:333}];
 const treeCapacity=30, regrowSeconds=45, seedSeconds=25;
 const pathStart = {x:687,y:780};
 const maps = [
  {name:'Pomar da família',ground:'#88b05f',edge:'#75a557',path:'#dcc18b',
-  trees:[[166,260],[370,258],[236,378],[551,265],[100,477],[167,633],[324,575],[195,578],[375,333]],van:[612,533],bags:[325,460],stall:[477,653]},
+  trees:[[166,260],[370,258],[236,378],[551,265],[100,477],[167,633],[324,575],[195,578],[375,333]],van:[612,533],bags:[323,482],stall:[411,640]},
  {name:'Feira do bairro',ground:'#a7b779',edge:'#8f9c62',path:'#efd29e',
-  trees:[[119,268],[288,245],[191,410],[454,245],[96,545],[326,393],[290,654],[179,658],[329,318]],van:[615,473],bags:[249,491],stall:[499,629]},
+  trees:[[119,268],[288,245],[191,410],[454,245],[96,545],[326,393],[290,654],[179,658],[329,318]],van:[615,473],bags:[291,489],stall:[412,625]},
  {name:'Pátio de distribuição',ground:'#8eb4a2',edge:'#6a9685',path:'#c9c8af',
-  trees:[[121,265],[293,290],[115,432],[470,254],[271,442],[100,607],[308,598],[191,577],[319,364]],van:[594,438],bags:[375,409],stall:[470,621]},
+  trees:[[121,265],[293,290],[115,432],[470,254],[271,442],[100,607],[308,598],[191,577],[319,364]],van:[594,438],bags:[335,456],stall:[435,628]},
  {name:'Central das Bolotas',ground:'#a0ba83',edge:'#6d9364',path:'#e7c4a0',
-  trees:[[104,247],[247,246],[163,411],[374,247],[255,419],[96,580],[325,548],[182,670],[319,332]],van:[590,458],bags:[258,495],stall:[496,650]},
+  trees:[[104,247],[247,246],[163,411],[374,247],[255,419],[96,580],[325,548],[182,670],[319,332]],van:[590,458],bags:[278,496],stall:[427,650]},
  {name:'Mercado Municipal',ground:'#b6a68c',edge:'#8d786a',path:'#e8d2a5',
-  trees:[[120,245],[292,238],[115,395],[391,284],[228,411],[113,552],[234,583],[311,457],[418,374]],van:[592,528],bags:[254,465],stall:[458,681]},
+  trees:[[120,245],[292,238],[115,395],[391,284],[228,411],[113,552],[234,583],[311,457],[418,374]],van:[592,528],bags:[275,476],stall:[424,654]},
  {name:'Porto das Bolotas',ground:'#8ba9a7',edge:'#577f83',path:'#d9c1a1',
-  trees:[[108,250],[258,272],[131,383],[375,256],[245,396],[100,535],[264,570],[348,459],[383,338]],van:[601,501],bags:[300,490],stall:[486,659]}
+  trees:[[108,250],[258,272],[131,383],[375,256],[245,396],[100,535],[264,570],[348,459],[383,338]],van:[601,501],bags:[303,485],stall:[432,638]}
 ];
 function place(point,[x,y]){Object.assign(point,{x,y});}
 function setMap(){
@@ -216,6 +216,9 @@ function deposit(automatic=false){
 function bagLimit(){return state.owned.cart?5:3;}
 function restock(){const n=Math.max(0,Math.min(state.stock,([40,40,40,60,80,100][stage()-1])-state.counter));state.stock-=n;state.counter+=n;return n;}
 function customerPatience(){return difficulty().patience;}
+function queuePosition(index){
+ return {x:stall.x+44+index*54,y:stall.y+45+index*20};
+}
 function orderSize(index, served){
  const sizes=stage()===6?[40,60,75,85,90]:stage()===5?[25,40,60,55,70]:stage()===4?[15,30,45,20,50]:served>=6?[10,25,15,35,40]:served>=2?[10,15,8,20,30]:[6,8,4,10,5];
  return sizes[index%sizes.length];
@@ -398,7 +401,7 @@ function update(dt){
   let spot=0;
   for(let i=0;i<customers.length;i++){
    const c=customers[i];
-   const target=c.leaving?pathStart:{x:stall.x+22+spot*47,y:stall.y+47+spot++*15};
+   const target=c.leaving?pathStart:queuePosition(spot++);
    c.arrived=move(c,target,c.leaving?138:116,dt);
    if(!c.leaving&&c.arrived&&spot===1&&!c.greeted){
     c.greeted=true;
@@ -539,7 +542,7 @@ function drawDestination(){
 function draw(){
  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
  const width=canvas.clientWidth,height=canvas.clientHeight;
- ctx.fillStyle='#203f2c';ctx.fillRect(0,0,width,height);
+ ctx.fillStyle=shading(0,height,'#214735','#10271e');ctx.fillRect(0,0,width,height);
  ctx.translate(left,top);ctx.scale(sx,sy);
  const map=maps[stage()-1];
  round(0,0,W,H,28,map.edge);
@@ -548,10 +551,13 @@ function draw(){
   const x=(i*137+31)%678+20,y=(i*223+25)%796+25;
   oval(x,y,2+i%5,2,i%3?'#83a85a':'#a7be6e');
  }
- const route=[[64,bagging.y-56],[bagging.x,bagging.y],[van.x,van.y+30],[stall.x,stall.y],[pathStart.x,pathStart.y]];
+ const route=[[54,bagging.y-60],[bagging.x,bagging.y],[van.x,van.y+27]];
+ const shopWalk=[[bagging.x,bagging.y],[stall.x,stall.y+42],[pathStart.x,pathStart.y]];
  track(route,85,'#73694b65');
  track(route,72,map.path);
  track(route,58,'#fff0ca35');
+ track(shopWalk,59,'#69563c50');track(shopWalk,49,map.path);track(shopWalk,40,'#fff0ca35');
+ if(state.owned.shop)for(let i=0;i<4;i++){const p=queuePosition(i);oval(p.x,p.y+3,21,7,'#fffce533');}
  if(stage()===5){
   round(433,214,242,112,14,'#83634f');round(443,226,222,95,10,'#e2ac73');
   for(let j=0;j<7;j++)round(431+j*35,265,36,24,4,j%2?'#ffe9bc':'#a85e45');
@@ -594,9 +600,10 @@ function draw(){
    }]);
   }
  }
+ const front=customers.find(customer=>!customer.leaving);
  for(const c of customers)objects.push([c.y,()=>{
   actor(c,c.kind,!c.arrived);
-  if(!c.leaving&&c.arrived){
+  if(c===front&&c.arrived){
    const impatient=(c.waiting||0)>=customerPatience()-8;
    label((impatient?'⌛ ':'🍊 × ')+c.order,c.x,c.y-105,impatient?'#ffa38e':'#ffda78');
   }
@@ -737,6 +744,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
