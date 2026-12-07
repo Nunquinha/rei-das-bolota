@@ -325,7 +325,8 @@ function clearHarvestOverflow(worker,dt){
  }
  return true;
 }
-let patrol=null, nextPatrolAt=39;
+const patrolLines=['Somos as irmãs Metralha','Cirda e Hirda No embate.'];
+let patrol=null, nextPatrolAt=39, patrolLineIndex=0;
 function updatePatrol(dt){
  if(!patrol){
   if(elapsed>=nextPatrolAt){
@@ -347,10 +348,15 @@ function update(dt){
  updatePatrol(dt);
  const harvestRole=state.owned.special?'special':'harvest';
  const dialogueTurn=speechReady()?[
-  ['player',nextPlayerLine,true],['cirda',nextCirdaLine,state.owned.nails],['harvest',nextHarvestLine,state.owned[harvestRole]],
+  ['patrol',nextPatrolAt,patrol?.step>=1&&!patrol.spoken],['player',nextPlayerLine,true],['cirda',nextCirdaLine,state.owned.nails],['harvest',nextHarvestLine,state.owned[harvestRole]],
   ['stock',nextStockLine,state.owned.stock&&!distracted.has(workers.stock[0])],['pack',nextPackLine,state.owned.pack&&!distracted.has(workers.pack[0])],
   ['carry',nextCarryLine,state.owned.carry&&!distracted.has(workers.carry[0])],['sales',nextSalesLine,state.owned.sales&&!distracted.has(workers.sales[0])]
  ].filter(([,due,active])=>active&&elapsed>=due).sort((a,b)=>a[1]-b[1])[0]?.[0]:null;
+ if(dialogueTurn==='patrol'){
+  patrol.spoken=true;
+  patrol.speech={text:patrolLines[patrolLineIndex++%patrolLines.length],until:elapsed+4};
+  scheduleSpeech();
+ }
  if(dialogueTurn==='player'){
   playerSpeech={text:playerLines[playerLineIndex++%playerLines.length],until:elapsed+4};
   nextPlayerLine=scheduleSpeech();
@@ -652,7 +658,7 @@ function draw(){
  }
  if(patrol)objects.push([patrol.y,()=>{
   actor(patrol,'irmas-metralha',true);
-  label('Irmãs Metralha',patrol.x,patrol.y-111,'#ffdc80');
+  label(patrol.speech&&elapsed<patrol.speech.until?patrol.speech.text:'Irmãs Metralha',patrol.x,patrol.y-111,'#ffdc80');
  }]);
  const front=customers.find(customer=>!customer.leaving);
  for(const c of customers)objects.push([c.y,()=>{
@@ -802,6 +808,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
