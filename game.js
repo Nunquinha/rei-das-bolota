@@ -38,7 +38,8 @@ const hires = [
  ['carry','Vô da camisa listrada','Leva os sacos até a van',78,'vo-transporte'],
  ['stock','Vô de jaqueta azul','Aumenta a capacidade e repõe a banca',105,'vo-jaqueta-azul'],
  ['sales','Vó dos óculos','Atende os fregueses',135,'vo-balcao'],
- ['special','Sogra fantasiada','A versão especial colhe o dobro por viagem',195,'ajudante-especial']
+ ['special','Sogra fantasiada','A versão especial colhe o dobro por viagem',195,'ajudante-especial'],
+ ['nails','Cirda','Colhe devagar e às vezes derruba um pé com as unhas',145,'cirda']
 ];
 const vanPaints={
  'paint-white':{name:'Branca original',price:0,body:'#fffdf2',roof:'#fcf8e8',trim:'#d5dfde',stripe:'#83a46c'},
@@ -66,7 +67,7 @@ const tint = {
  'ajudante-colheita':[49,12,187], 'vo-jaqueta-azul':[222,48,200],
  'vo-colete-verde':[162,45,150], 'vo-transporte':[320,75,270]
 };
-for (const id of ['protagonista','fregues','freguesa',...hires.map(h=>h[4])]) {
+for (const id of ['protagonista','fregues','freguesa','irmas-metralha',...hires.map(h=>h[4])]) {
  const img = new Image();
  sprites[id] = img;
  img.onload = () => {
@@ -130,6 +131,7 @@ function stage(){
  return maps.length;
 }
 function unlockStage(id){
+ if(id==='nails')return 2;
  const index=phaseUnlocks.findIndex(roles=>roles.includes(id));
  return index<0?1:index+1;
 }
@@ -281,6 +283,19 @@ function updateBreak(dt){
  nextBreakAt=elapsed+16+Math.random()*13;
  say(hires.find(([id])=>id===role)[1]+' se distraiu. Chegue perto para chamar!');
 }
+function collectForTeam(tree,id){
+ const patch=orchard[trees.indexOf(tree)];
+ const room=80-state.loose;
+ if(id==='nails'&&patch.fruit>0&&patch.fruit<=room&&Math.random()<.16){
+  state.loose+=harvest(tree,patch.fruit);
+  patch.time=70;patch.stump=true;
+  say('A Cirda derrubou um pé! Chegue perto para replantar.');
+  save();
+  return;
+ }
+ const yieldPerTrip=id==='special'?20:id==='nails'?8:10;
+ state.loose+=harvest(tree,Math.min(room,yieldPerTrip));
+}
 function packHarvest(){
  const bags=Math.min(8-state.ready,Math.floor(state.loose/10));
  state.loose-=10*bags;
@@ -308,8 +323,26 @@ function clearHarvestOverflow(worker,dt){
  }
  return true;
 }
+let patrol=null, nextPatrolAt=39;
+function updatePatrol(dt){
+ if(!patrol){
+  if(elapsed>=nextPatrolAt){
+   patrol={x:692,y:787,step:0,route:[
+    {x:622,y:707},{x:van.x-9,y:van.y+36},{x:630,y:345},
+    {x:464,y:268},{x:418,y:431},{x:527,y:739},{x:692,y:787}
+   ]};
+  }
+  return;
+ }
+ const destination=patrol.route[patrol.step];
+ if(move(patrol,destination,118,dt)&&++patrol.step===patrol.route.length){
+  patrol=null;
+  nextPatrolAt=elapsed+55+Math.random()*40;
+ }
+}
 function update(dt){
  elapsed+=dt;
+ updatePatrol(dt);
  const harvestRole=state.owned.special?'special':'harvest';
  const dialogueTurn=speechReady()?[
   ['player',nextPlayerLine,true],['harvest',nextHarvestLine,state.owned[harvestRole]],
@@ -343,7 +376,7 @@ function update(dt){
  for(const patch of orchard.slice(0,3+planted())){
   if(patch.time<=0)continue;
   patch.time=Math.max(0,patch.time-dt);
-  if(patch.time===0){patch.fruit=treeCapacity;delete patch.seed;}
+  if(patch.time===0){patch.fruit=treeCapacity;delete patch.seed;delete patch.stump;}
  }
  let dx=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
  let dy=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
@@ -362,7 +395,7 @@ function update(dt){
   for(let slot=0;slot<hiredCount(id);slot++){
   const a=workers[id][slot];
   if(distracted.has(a))continue;
-  const collects=id==='harvest'||id==='special';
+  const collects=id==='harvest'||id==='special'||id==='nails';
   if(collects&&a.step===0){
    if(clearHarvestOverflow(a,dt))continue;
    const available=activeTrees().filter(tree=>orchard[trees.indexOf(tree)].fruit>0);
@@ -370,18 +403,18 @@ function update(dt){
    if(!available.includes(a.tree))a.tree=available.reduce((near,tree)=>dist(a,tree)<dist(a,near)?tree:near);
   }
   const activeTree=a.tree||trees[slot];
-  const stops={harvest:[activeTree,bagging],special:[activeTree,bagging],pack:[bagging,{x:bagging.x+40,y:bagging.y+9}],carry:[bagging,{x:van.x+33,y:van.y+34}],stock:[{x:van.x+29,y:van.y+23},{x:stall.x+15,y:stall.y-56}],sales:[{x:stall.x-82,y:stall.y-28},{x:stall.x-54,y:stall.y+15}]}[id];
+  const stops={harvest:[activeTree,bagging],special:[activeTree,bagging],nails:[activeTree,bagging],pack:[bagging,{x:bagging.x+40,y:bagging.y+9}],carry:[bagging,{x:van.x+33,y:van.y+34}],stock:[{x:van.x+29,y:van.y+23},{x:stall.x+15,y:stall.y-56}],sales:[{x:stall.x-82,y:stall.y-28},{x:stall.x-54,y:stall.y+15}]}[id];
   const stop=stops[a.step], target={x:stop.x-slot*25,y:stop.y+slot*13};
-  a.walk=!move(a,target,difficulty().speed+24*upgradeLevel("teamSpeed"),dt);
+  a.walk=!move(a,target,(difficulty().speed+24*upgradeLevel("teamSpeed"))*(id==="nails"?.72:1),dt);
   if(a.walk){a.t=0;continue;}
   a.t+=dt;
-  if(a.t<difficulty().workTime) continue;
+  if(a.t<difficulty().workTime+(id==="nails"?.9:0)) continue;
   a.t=0;a.step=1-a.step;
   if(a.step!==0){
-   if(collects)state.loose+=harvest(activeTree,Math.min(80-state.loose,id==='special'?20:10));
+   if(collects)collectForTeam(activeTree,id);
    continue;
   }
-  if(id==='harvest'||id==='special'){
+  if(collects){
    a.tree=null;
    if(!state.owned.pack)packHarvest();
   }
@@ -420,7 +453,11 @@ function update(dt){
  action-=dt;
  if(action>0) return;
  const tree=activeTrees().filter(p=>dist(player,p)<63).sort((a,b)=>dist(player,a)-dist(player,b))[0];
- if(tree&&state.bags<bagLimit()&&harvest(tree,1)){
+ const patch=tree&&orchard[trees.indexOf(tree)];
+ if(patch?.stump){
+  delete patch.stump;patch.seed=true;patch.time=Math.min(patch.time,seedSeconds);
+  say('Muda replantada!');save();action=.4;
+ }else if(tree&&state.bags<bagLimit()&&harvest(tree,1)){
   state.fruit++;
   if(state.fruit===10){state.fruit=0;state.bags++;say('Saquinho cheio! Leve até a van.');save();}
   action=.13;
@@ -465,6 +502,10 @@ function shading(y,height,light,dark){
 function treeArt(t){
  const {x,y}=t;
  const patch=orchard[trees.indexOf(t)];
+ if(patch.stump){
+  oval(x,y,24,8,'#243f2955');round(x-9,y-15,18,15,4,'#845736');
+  oval(x,y-15,10,5,'#deaa72');label('Replantar',x,y+23);return;
+ }
  if(patch.seed){oval(x,y,28,11,'#9b7148');round(x-3,y-31,6,31,3,'#5e7c43');oval(x+8,y-28,12,6,'#4d9649');return;}
  oval(x+12,y-4,59,19,'#203d2850');
  round(x-8,y-75,16,74,6,shading(y-65,65,'#b47a4f','#6d4b32'));
@@ -587,7 +628,7 @@ function draw(){
  drawDestination();
  const objects=activeTrees().map(t=>[t.y,()=>treeArt(t)]);
  objects.push([van.y,vanArt],[stall.y,stallArt],[bagging.y,()=>{
-  if(!state.owned.harvest&&!state.owned.special&&!state.owned.pack)return;
+  if(!state.owned.harvest&&!state.owned.special&&!state.owned.pack&&!state.owned.nails)return;
   round(bagging.x-29,bagging.y-34,58,31,5,'#a76840');
   for(let i=0;i<Math.min(6,state.loose);i++)orange(bagging.x-24+i*9,bagging.y-29,5);
   label('Saquinhos • '+state.ready,bagging.x,bagging.y+18);
@@ -600,6 +641,10 @@ function draw(){
    }]);
   }
  }
+ if(patrol)objects.push([patrol.y,()=>{
+  actor(patrol,'irmas-metralha',true);
+  label('Irmãs Metralha',patrol.x,patrol.y-111,'#ffdc80');
+ }]);
  const front=customers.find(customer=>!customer.leaving);
  for(const c of customers)objects.push([c.y,()=>{
   actor(c,c.kind,!c.arrived);
@@ -679,7 +724,7 @@ function hud(){
  if(state.total>0||state.fruit>0||state.bags>0){
   hint=state.bags?'Entregue os sacos na van.':state.fruit?'Colhendo • '+state.fruit+'/10 laranjas':!state.owned.shop?(state.cash>=24?'Abra a vendinha em Melhorias.':'Junte R$ 24 para abrir a vendinha.'):'Abasteça a banca e atenda os pedidos.';
  }
- if(!state.bags&&(state.owned.harvest||state.owned.special)){
+ if(!state.bags&&(state.owned.harvest||state.owned.special||state.owned.nails)){
   if(state.loose>=80&&state.stock+10>capacity())hint=state.owned.shop?'Mesa e van cheias. Abasteça a banca.':'Van cheia. Abra a vendinha em Melhorias.';
   else if(state.loose>=80&&state.ready)hint='A sogra está abrindo espaço na mesa.';
   else if(activeTrees().every((_,i)=>orchard[i].fruit===0))hint='Pomar sem frutas. Aguarde a rebrota.';
@@ -744,6 +789,8 @@ requestAnimationFrame(frame);
 
 
 })();
+
+
 
 
 
