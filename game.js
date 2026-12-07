@@ -177,6 +177,8 @@ const playerLines=['Quando vi já estava Rico','Ahhhh pela mor de Deus','Amariii
 let nextPlayerLine=10, playerLineIndex=0, playerSpeech=null;
 const harvestLines=['Fica a vontadee.','Aiii que belezinhaaa.','ALEEEE'];
 let nextHarvestLine=22, harvestLineIndex=0, harvestSpeech=null;
+const cirdaLines=['Aiiii Ingrid','Vouu fazer unha ai ai','Vou ficar sozinha aqui, como vou lavar roupas.','Ningueeeem me entende.'];
+let nextCirdaLine=25, cirdaLineIndex=0, cirdaSpeech=null;
 const stockLines=['Vammooo Loé','Vaii curintia.'];
 let nextStockLine=34, stockLineIndex=0, stockSpeech=null;
 const packLines=['Vou na Academiaaa:','Passo Renew pra ficar novinha.'];
@@ -345,13 +347,17 @@ function update(dt){
  updatePatrol(dt);
  const harvestRole=state.owned.special?'special':'harvest';
  const dialogueTurn=speechReady()?[
-  ['player',nextPlayerLine,true],['harvest',nextHarvestLine,state.owned[harvestRole]],
+  ['player',nextPlayerLine,true],['cirda',nextCirdaLine,state.owned.nails],['harvest',nextHarvestLine,state.owned[harvestRole]],
   ['stock',nextStockLine,state.owned.stock&&!distracted.has(workers.stock[0])],['pack',nextPackLine,state.owned.pack&&!distracted.has(workers.pack[0])],
   ['carry',nextCarryLine,state.owned.carry&&!distracted.has(workers.carry[0])],['sales',nextSalesLine,state.owned.sales&&!distracted.has(workers.sales[0])]
  ].filter(([,due,active])=>active&&elapsed>=due).sort((a,b)=>a[1]-b[1])[0]?.[0]:null;
  if(dialogueTurn==='player'){
   playerSpeech={text:playerLines[playerLineIndex++%playerLines.length],until:elapsed+4};
   nextPlayerLine=scheduleSpeech();
+ }
+ if(dialogueTurn==='cirda'){
+  cirdaSpeech={worker:workers.nails[0],text:cirdaLines[cirdaLineIndex++%cirdaLines.length],until:elapsed+4};
+  nextCirdaLine=scheduleSpeech();
  }
  if(dialogueTurn==='harvest'){
   harvestSpeech={worker:workers[harvestRole][0],text:harvestLines[harvestLineIndex++%harvestLines.length],until:elapsed+4};
@@ -482,9 +488,12 @@ function oval(x,y,w,h,color){
 }
 function label(text,x,y,color='#fff8db'){
  ctx.font='800 15px system-ui';ctx.textAlign='center';
- const w=ctx.measureText(text).width+18;
+ const lines=text.split('\n');
+ const w=Math.max(...lines.map(line=>ctx.measureText(line).width))+18;
  x=Math.max(w/2+4,Math.min(W-w/2-4,x));
- round(x-w/2,y-18,w,25,8,'#142c24ef');ctx.fillStyle=color;ctx.fillText(text,x,y);
+ const first=y-18*(lines.length-1);
+ round(x-w/2,first-18,w,25+18*(lines.length-1),8,'#142c24ef');ctx.fillStyle=color;
+ lines.forEach((line,index)=>ctx.fillText(line,x,first+index*18));
 }
 function orange(x,y,r=6){
  oval(x,y,r,r,'#f17a19');oval(x-r*.21,y-r*.25,r*.65,r*.65,'#ff9f28');oval(x+1,y-r,r*.55,r*.21,'#3d813f');
@@ -659,6 +668,10 @@ function draw(){
  if(playerSpeech&&elapsed<playerSpeech.until){
   label(playerSpeech.text,Math.max(115,Math.min(W-115,player.x)),player.y-138,'#ffdc80');
  }
+ if(cirdaSpeech&&elapsed<cirdaSpeech.until){
+  const {worker,text}=cirdaSpeech;
+  label(text.replace('aqui, ','aqui,\n'),worker.x,worker.y-115,'#ffdc80');
+ }
  if(harvestSpeech&&elapsed<harvestSpeech.until){
   const {worker,text}=harvestSpeech;
   label(text,Math.max(100,Math.min(W-100,worker.x)),worker.y-115,'#ffdc80');
@@ -789,6 +802,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
