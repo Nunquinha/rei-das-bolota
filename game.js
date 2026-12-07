@@ -51,12 +51,12 @@ const vanPaints={
 function selectedPaint(){return state.paint||'paint-white';}
 function ownsPaint(id){return id==='paint-white'||!!state.owned[id];}
 const staffUpgrades = {
- 'staff-harvest':['Tesoura de colheita','Sua sogra colhe mais laranjas por viagem',95,'harvest'],
- 'staff-pack':['Bancada dupla','A vó de verde monta mais sacos por rodada',120,'pack'],
- 'staff-carry':['Carrinho reforçado','O vô listrado carrega mais sacos por viagem',155,'carry'],
- 'staff-stock':['Prateleiras da van','O vô de azul ganha espaço na van e na banca',170,'stock'],
- 'staff-sales':['Caderninho de pedidos','A vó do balcão atende em ciclos mais rápidos',185,'sales'],
- 'staff-nails':['Cesta da Cirda','A Cirda traz mais laranjas por viagem',110,'nails']
+ 'staff-harvest':['Tesoura de colheita','Sua sogra colhe mais laranjas por viagem',80,'harvest'],
+ 'staff-pack':['Bancada dupla','A vó de verde monta mais sacos por rodada',105,'pack'],
+ 'staff-carry':['Carrinho reforçado','O vô listrado carrega mais sacos por viagem',135,'carry'],
+ 'staff-stock':['Prateleiras da van','O vô de azul ganha espaço na van e na banca',150,'stock'],
+ 'staff-sales':['Caderninho de pedidos','A vó do balcão atende em ciclos mais rápidos',165,'sales'],
+ 'staff-nails':['Cesta da Cirda','A Cirda traz mais laranjas por viagem',95,'nails']
 };
 function staffLevel(role){
  return upgradeLevel('staff-'+(role==='special'?'harvest':role));
@@ -66,7 +66,7 @@ function staffAvailable(role){
 }
 const items = [
  ['shop','Abrir a vendinha','Receba seus primeiros fregueses',24],
- ['coffee','Cafezinho da equipe','Por 60 s a equipe anda mais rápido e não começa novos cochilos',75],
+ ['coffee','Cafezinho da equipe','Por 60 s a equipe anda mais rápido e não começa novos cochilos',65],
  ['van','Melhorar a van','Aumenta a capacidade em 50 laranjas por nível',68],
  ['plant','Plantar laranjeira','Plante um pé novo. Primeira safra em 25 s.',36],
  ['playerSpeed','Passo do patrão','Aumenta a velocidade do seu sogro',20],
@@ -83,7 +83,7 @@ const tint = {
  'ajudante-colheita':[49,12,187], 'vo-jaqueta-azul':[222,48,200],
  'vo-colete-verde':[162,45,150], 'vo-transporte':[320,75,270]
 };
-for (const id of ['protagonista','fregues','freguesa','irmas-metralha',...hires.map(h=>h[4])]) {
+for (const id of ['protagonista','fregues','freguesa','irmas-metralha','vendedor-burguer',...hires.map(h=>h[4])]) {
  const img = new Image();
  sprites[id] = img;
  img.onload = () => {
@@ -167,7 +167,8 @@ const difficultyModes = {
 };
 function difficulty(){return difficultyModes[state.difficulty]||difficultyModes.easy;}
 function quote(id,base){
- const multiplier=1.35*difficulty().prices[stage()-1];
+ const phase=stage()-1;
+ const multiplier=1.35*difficulty().prices[phase]*[1.15,1.25,1.34,1.42,1.5,1.55][phase];
  if(staffUpgrades[id])return Math.round(base*multiplier*(1+upgradeLevel(id)*.8));
  if(id==='plant')return Math.round((base+24*planted())*multiplier*(1.5+.2*planted()));
  if(leveledUpgrades.includes(id))return Math.round(base*1.8**Math.min(3,upgradeLevel(id))*multiplier*(1.5+.2*upgradeLevel(id)));
@@ -372,7 +373,7 @@ function updatePatrol(dt){
   nextPatrolAt=elapsed+55+Math.random()*40;
  }
 }
-function snackPrice(){return state.difficulty==='hard'||state.difficulty==='ruthless'?24:18;}
+function snackPrice(){return state.difficulty==='hard'||state.difficulty==='ruthless'?18:12;}
 function canVisitSnackStand(){return hires.some(([id])=>hiredCount(id)>0)&&dist(player,snackStand)<64;}
 function buySnack(){
  if(!canVisitSnackStand()||state.snacks>=3||state.cash<snackPrice())return;
@@ -608,15 +609,26 @@ function vanArt(){
  round(x-72,y-41,95,6,2,state.owned.van&&selectedPaint()==='paint-white'?'#f5ac30':paint.stripe);
  label('Van • '+state.stock+'/'+capacity(),x,y+30);
 }
+function engraveWood(text,x,y,maxWidth){
+ ctx.save();
+ ctx.font='bold 16px Georgia, serif';
+ ctx.textAlign='center';
+ ctx.fillStyle='#ffc18a90';
+ ctx.fillText(text,x,y+1.4,maxWidth);
+ ctx.fillStyle='#4c2b1b';
+ ctx.fillText(text,x,y,maxWidth);
+ ctx.restore();
+}
 function snackStandArt(){
  const {x,y}=snackStand;
  oval(x,y+1,82,19,'#24392d70');
  round(x-67,y-93,134,81,9,'#784734');
- actor({x,y:y-14},'fregues');
- round(x-71,y-53,142,47,8,shading(y-53,47,'#db8956','#8e563b'));
- round(x-76,y-59,152,10,4,'#f6bf79');
- for(let i=0;i<6;i++)round(x-75+i*25,y-109,25,18,4,i%2?'#f9cd8a':'#a85445');
- label('Vieiras Burguer',x,y-116,'#ffdd9a');
+ actor({x,y:y+8},'vendedor-burguer');
+ round(x-71,y-46,142,40,8,shading(y-46,40,'#e7a569','#a96b41'));
+ round(x-66,y-38,132,1,1,'#6e411d45');round(x-65,y-12,130,1,1,'#6e411d45');
+ round(x-76,y-52,152,10,4,'#f6bf79');
+ for(let i=0;i<6;i++)round(x-75+i*25,y-120,25,18,4,i%2?'#f9cd8a':'#a85445');
+ engraveWood('Vieiras Burguer',x,y-20,124);
  label('🍔 R$ '+snackPrice(),x,y+17,'#ffe5ab');
 }
 function stallArt(){
@@ -628,7 +640,7 @@ function stallArt(){
  round(x-73,y-108,7,60,2,'#89553e');round(x+65,y-108,7,60,2,'#89553e');
  for(let i=0;i<8;i++)round(x-82+i*20.5,y-116,22,30,5,i%2?shading(y-116,30,'#fff5d8','#dfbd87'):shading(y-116,30,'#f69b63','#b85434'));
  if(state.owned.shop) for(let i=0;i<Math.min(10,state.counter);i++)orange(x-63+i*13,y-55-(i%2)*5);
- label('Rei das Bolota',x,y-125,'#ffdd9a');
+ engraveWood('Rei das Bolota',x,y-19,132);
  label(state.owned.shop?'Vendinha • '+state.counter:'Vendinha fechada',x,y+24);
 }
 function actor(p,kind,walk=false,isPlayer=false){
@@ -902,6 +914,9 @@ requestAnimationFrame(frame);
 
 
 })();
+
+
+
 
 
 
