@@ -278,6 +278,15 @@ function updateBreak(dt){
  nextBreakAt=elapsed+16+Math.random()*13;
  say(hires.find(([id])=>id===role)[1]+' se distraiu. Chegue perto para chamar!');
 }
+function packHarvest(){
+ const bags=Math.min(8-state.ready,Math.floor(state.loose/10));
+ state.loose-=10*bags;
+ state.ready+=bags;
+}
+function takeReadyBag(){
+ state.ready--;
+ if(!state.owned.pack)packHarvest();
+}
 function update(dt){
  elapsed+=dt;
  const harvestRole=state.owned.special?'special':'harvest';
@@ -327,6 +336,7 @@ function update(dt){
   if(Math.abs(dx)>.09) facing=Math.sign(dx);
  }
  updateBreak(dt);
+ if(!state.owned.pack&&state.loose>=10&&state.ready<8)packHarvest();
  for(const [id] of hires){
   for(let slot=0;slot<hiredCount(id);slot++){
   const a=workers[id][slot];
@@ -351,10 +361,10 @@ function update(dt){
   }
   if(id==='harvest'||id==='special'){
    a.tree=null;
-   if(!state.owned.pack){const n=Math.min(8-state.ready,Math.floor(state.loose/10));state.loose-=10*n;state.ready+=n;}
+   if(!state.owned.pack)packHarvest();
   }
   if(id==='pack'&&state.loose>=10&&state.ready<8){state.loose-=10;state.ready++;}
-  if(id==='carry'&&state.ready&&deposit(true)){state.ready--;}
+  if(id==='carry'&&state.ready&&deposit(true))takeReadyBag();
   if(id==='stock') restock();
   if(id==='sales') sell();
   }
@@ -397,7 +407,7 @@ function update(dt){
   else if(state.bags) say('Van cheia! Leve laranjas para a banca.');
   action=.42;
  }else if(dist(player,bagging)<47&&state.ready&&state.bags<bagLimit()){
-  state.ready--;state.bags++;say('Saquinho recolhido.');save();action=.35;
+  takeReadyBag();state.bags++;say('Saquinho recolhido.');save();action=.35;
  }else if(state.owned.shop&&dist(player,stall)<80){
   const n=restock();if(!sell()&&n) say('Banca abastecida com '+n+' laranjas.');
   if(n)save();
@@ -485,6 +495,7 @@ function drawDestination(){
  if(sleeping.length)target=sleeping.reduce((nearest,worker)=>dist(player,worker)<dist(player,nearest)?worker:nearest);
  else if(state.bags&&state.stock+10<=capacity())target=van;
  else if(state.owned.shop&&order&&state.stock+state.counter>=order.order)target=stall;
+ else if(state.ready&&state.bags<bagLimit())target=bagging;
  else target=activeTrees().filter(tree=>orchard[trees.indexOf(tree)].fruit>0)
   .reduce((closest,tree)=>!closest||dist(player,tree)<dist(player,closest)?tree:closest,null);
  if(!target||dist(player,target)<42)return;
@@ -696,6 +707,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
