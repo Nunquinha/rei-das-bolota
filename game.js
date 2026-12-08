@@ -14,6 +14,7 @@ const treeCapacity=30, regrowSeconds=45, seedSeconds=25;
 const treeFallAt=new Map();
 const pathStart = {x:687,y:780};
 const snackStand={x:262,y:752};
+const juiceStand={x:442,y:431};
 const maps = [
  {name:'Pomar da família',ground:'#88b05f',edge:'#75a557',path:'#dcc18b',
   trees:[[166,260],[370,258],[236,378],[551,265],[100,477],[167,633],[324,575],[195,578],[375,333]],van:[612,533],bags:[323,482],stall:[411,640]},
@@ -67,6 +68,9 @@ function staffAvailable(role){
 }
 const items = [
  ['shop','Abrir a vendinha','Receba seus primeiros fregueses',24],
+ ['juicer','Espremedor de laranja','Prepare suco no Mercado Municipal e no Porto',1250],
+ ['juicePack','Vó de verde no suco','A vó prepara os copos quando tem pedido',780],
+ ['juiceStock','Vô de azul no suco','O vô abastece a estação com laranjas',720],
  ['snackTray','Bandeja de lanches','Leve 5 lanches no nível 1 e 8 no nível 2',190],
  ['snackClerk','Atendente da Vieiras Burguer','Seu boneco de avental atende os pedidos de lanche sozinho',320],
  ['coffee','Cafezinho da equipe','Por 60 s a equipe anda mais rápido e não começa novos cochilos',65],
@@ -86,7 +90,7 @@ const tint = {
  'ajudante-colheita':[49,12,187], 'vo-jaqueta-azul':[222,48,200],
  'vo-colete-verde':[162,45,150], 'vo-transporte':[320,75,270]
 };
-for (const id of ['protagonista','fregues','freguesa','freguesa-roupa-verde','irmas-metralha','vendedor-burguer',...hires.map(h=>h[4])]) {
+for (const id of ['protagonista','fregues','freguesa','freguesa-roupa-verde','irmas-metralha','vendedor-burguer','vo-verde-suco','vo-azul-suco',...hires.map(h=>h[4])]) {
  const img = new Image();
  sprites[id] = img;
  img.onload = () => {
@@ -116,7 +120,7 @@ for (const id of ['protagonista','fregues','freguesa','freguesa-roupa-verde','ir
  };
  img.src = (window.gameAssets || {})[id] || 'assets/'+id+'.png';
 }
-const empty = {difficulty:"easy",snacks:0,cash:0,fruit:0,bags:0,stock:0,counter:0,served:0,total:0,loose:0,ready:0,owned:{}};
+const empty = {difficulty:"easy",snacks:0,juice:0,juiceFruit:0,cash:0,fruit:0,bags:0,stock:0,counter:0,served:0,total:0,loose:0,ready:0,owned:{}};
 let state = structuredClone(empty);
 try { const saved=JSON.parse(localStorage.getItem('rei-das-bolota-v1')); if(saved) state={...state,...saved}; } catch {}
 let orchard = trees.map((_,i)=>{
@@ -150,6 +154,7 @@ function stage(){
  return maps.length;
 }
 function unlockStage(id){
+ if(['juicer','juicePack','juiceStock'].includes(id))return 5;
  if(id==='snackTray')return 2+Math.min(1,upgradeLevel(id));
  if(id==='nails'||id==='snackClerk')return 2;
  const index=phaseUnlocks.findIndex(roles=>roles.includes(id));
@@ -175,6 +180,7 @@ function quote(id,base){
  const multiplier=1.35*difficulty().prices[phase]*[1.15,1.25,1.34,1.42,1.5,1.55][phase];
  if(id==='snackTray')return Math.round(base*difficulty().prices[phase]*(1+upgradeLevel(id)));
  if(id==='snackClerk')return Math.round(base*difficulty().prices[phase]);
+ if(['juicer','juicePack','juiceStock'].includes(id))return Math.round(base*difficulty().prices[phase]/3);
  if(staffUpgrades[id])return Math.round(base*multiplier*(1+upgradeLevel(id)*.8));
  if(id==='plant')return Math.round((base+24*planted())*multiplier*(1.5+.2*planted()));
  if(leveledUpgrades.includes(id))return Math.round(base*1.8**Math.min(3,upgradeLevel(id))*multiplier*(1.5+.2*upgradeLevel(id)));
@@ -186,6 +192,7 @@ function canBuy(id,base){
  if(id==='coffee')return !(state.coffee>0)&&state.cash>=base&&hires.some(([role])=>hiredCount(role)>0);
  const phase=stage();
  if(state.cash<quote(id,base)||phase<unlockStage(id))return false;
+ if((id==='juicePack'||id==='juiceStock')&&!state.owned.juicer)return false;
  if(id==='snackTray')return upgradeLevel(id)<2;
  if(id==='plant')return planted()<phase;
  if(leveledUpgrades.includes(id)){
@@ -282,16 +289,35 @@ function saleChime(){
   tone.start(at);tone.stop(at+.23);
  }
 }
+function juiceOpen(){return stage()>=5&&!!state.owned.juicer;}
+function availableJuiceFruit(){return state.juiceFruit+state.stock+state.counter;}
+function takeJuiceFruit(amount){
+ const reserve=Math.min(state.juiceFruit,amount);
+ const stock=Math.min(state.stock,amount-reserve);
+ state.juiceFruit-=reserve;state.stock-=stock;state.counter-=amount-reserve-stock;
+}
+function juiceBatch(){
+ return Math.min(2,12-state.juice,Math.floor(availableJuiceFruit()/3));
+}
+function makeJuice(){
+ const batch=juiceBatch();
+ if(!juiceOpen()||batch<=0)return false;
+ takeJuiceFruit(batch*3);
+ state.juice+=batch;
+ say(batch===1?'1 copo de suco pronto.':batch+' copos de suco prontos.');save();return true;
+}
 function sell(){
  const c=customers.find(v=>!v.leaving&&!v.snackTrip);
- if(!c || !c.arrived || state.counter<c.order) return false;
- state.counter-=c.order;
+ if(!c || !c.arrived || (c.juice?state.juice:state.counter)<c.order) return false;
+ if(c.juice)state.juice-=c.order;
+ else state.counter-=c.order;
  state.quickSales=(c.waiting||0)<=customerPatience()*.4?(state.quickSales||0)+1:0;
  const bonus=state.quickSales>=3?15+stage()*5:0;
  if(bonus)state.quickSales=0;
- earn(c.order*3+bonus);state.served++;c.leaving=true;
+ const payment=c.order*(c.juice?12:3);
+ earn(payment+bonus);state.served++;c.leaving=true;
  if(c.kind==='freguesa')customerSpeech(c,'Cartaozinhooo');
- saleChime();say(bonus?'Gorjeta por 3 atendimentos rápidos! +R$ '+bonus:'Pedido entregue! +R$ '+c.order*3);save();return true;
+ saleChime();say(bonus?'Gorjeta por 3 atendimentos rápidos! +R$ '+bonus:(c.juice?'Suco vendido!':'Pedido entregue!')+' +R$ '+payment);save();return true;
 }
 const grandparents=['pack','carry','stock','sales'];
 const breakCorners=[{x:74,y:730},{x:654,y:323},{x:79,y:328},{x:652,y:724}];
@@ -424,6 +450,37 @@ function workPace(hunger){
  if(hunger<30)return .43;
  return 0;
 }
+function juiceDuty(id,worker,pace,dt){
+ if(!juiceOpen())return false;
+ const order=customers.find(c=>!c.leaving&&!c.snackTrip);
+ if(!order?.juice||state.juice>=order.order||availableJuiceFruit()<3){
+  worker.juiceTrip=false;worker.juiceWork=0;
+  return false;
+ }
+ const speed=(difficulty().speed+24*upgradeLevel('teamSpeed'))*pace;
+ if(id==='pack'&&state.owned.juicePack){
+  worker.walk=!move(worker,juiceStand,speed,dt);
+  if(!worker.walk){
+   worker.juiceWork=(worker.juiceWork||0)+dt*pace;
+   if(worker.juiceWork>=1.4){makeJuice();worker.juiceWork=0;}
+  }
+  return true;
+ }
+ if(id==='stock'&&state.owned.juiceStock&&state.juiceFruit<6&&state.stock>=3){
+  const target=worker.juiceTrip?{x:juiceStand.x+45,y:juiceStand.y+12}:van;
+  worker.walk=!move(worker,target,speed,dt);
+  if(!worker.walk){
+   if(worker.juiceTrip){
+    const fruit=Math.min(6,state.stock,12-state.juiceFruit);
+    state.stock-=fruit;state.juiceFruit+=fruit;save();
+   }
+   worker.juiceTrip=!worker.juiceTrip;
+  }
+  return true;
+ }
+ worker.juiceTrip=false;
+ return false;
+}
 function update(dt){
  elapsed+=dt;
  if(state.coffee>0)state.coffee=Math.max(0,state.coffee-dt);
@@ -491,6 +548,7 @@ function update(dt){
   const pace=workPace(workerHunger(a,dt));
   if(distracted.has(a))continue;
   if(!pace){a.walk=false;continue;}
+  if(slot===0&&juiceDuty(id,a,pace,dt))continue;
   const collects=id==='harvest'||id==='special'||id==='nails';
   if(collects&&a.step===0){
    if(clearHarvestOverflow(a,dt*pace))continue;
@@ -531,7 +589,8 @@ function update(dt){
   next-=dt;
   if(next<=0&&customers.filter(c=>!c.leaving).length<4){
    const people=['fregues','freguesa'];
-   customers.push({...pathStart,kind:people[sequence%people.length],outfit:sequence%4===3?'freguesa-roupa-verde':null,order:orderSize(sequence,state.served),wantsSnack:sequence%3===1,leaving:false,arrived:false});
+   const juice=juiceOpen()&&sequence%5===2;
+   customers.push({...pathStart,kind:people[sequence%people.length],outfit:sequence%4===3?'freguesa-roupa-verde':null,order:juice?(stage()===6?4:3):orderSize(sequence,state.served),juice,wantsSnack:!juice&&sequence%3===1,leaving:false,arrived:false});
    sequence++;next=4;
   }
   let spot=0;
@@ -660,6 +719,20 @@ function engraveWood(text,x,y,maxWidth){
  ctx.fillText(text,x,y,maxWidth);
  ctx.restore();
 }
+function juiceStandArt(){
+ const {x,y}=juiceStand;
+ oval(x,y+2,65,16,'#24392d65');
+ round(x-56,y-62,112,59,8,shading(y-62,59,'#d8a56a','#946240'));
+ round(x-61,y-58,122,10,4,'#efc58e');
+ round(x-46,y-83,24,26,6,'#676f63');
+ oval(x-34,y-84,10,5,'#ffb14b');
+ for(let i=0;i<Math.min(state.juice,7);i++){
+  const cupX=x-15+i*9;
+  round(cupX,y-66,7,12,2,'#f59935');round(cupX,y-67,7,2,1,'#ffe5a4');
+ }
+ engraveWood('Suco de laranja',x,y-19,102);
+ label('🥤 '+state.juice+' / 12',x,y+16);
+}
 function snackStandArt(){
  const {x,y}=snackStand;
  oval(x,y+1,82,19,'#24392d70');
@@ -717,7 +790,8 @@ function drawDestination(){
  if(sleeping.length)target=sleeping.reduce((nearest,worker)=>dist(player,worker)<dist(player,nearest)?worker:nearest);
  else if(state.bags&&state.stock+10<=capacity())target=van;
  else if(!state.owned.snackClerk&&customers.some(customer=>customer.snackTrip))target=snackStand;
- else if(state.owned.shop&&order&&state.stock+state.counter>=order.order)target=stall;
+ else if(order?.juice&&state.juice<order.order&&juiceBatch()>0)target=juiceStand;
+ else if(state.owned.shop&&order&&(order.juice?state.juice:state.stock+state.counter)>=order.order)target=stall;
  else if(state.ready&&state.bags<bagLimit())target=bagging;
  else target=activeTrees().filter(tree=>orchard[trees.indexOf(tree)].fruit>0)
   .reduce((closest,tree)=>!closest||dist(player,tree)<dist(player,closest)?tree:closest,null);
@@ -746,6 +820,7 @@ function draw(){
  track(route,85,'#73694b65');
  track(route,72,map.path);
  track(route,58,'#fff0ca35');
+ if(juiceOpen())track([[bagging.x,bagging.y],[juiceStand.x,juiceStand.y+12]],32,map.path);
  track(shopWalk,59,'#69563c50');track(shopWalk,49,map.path);track(shopWalk,40,'#fff0ca35');
  if(state.owned.shop)for(let i=0;i<4;i++){const p=queuePosition(i);oval(p.x,p.y+3,21,7,'#fffce533');}
  if(stage()===5){
@@ -777,6 +852,7 @@ function draw(){
  drawDestination();
  const objects=activeTrees().map(t=>[t.y,()=>treeArt(t)]);
  if(snackStandOpen())objects.push([snackStand.y,snackStandArt]);
+ if(juiceOpen())objects.push([juiceStand.y,juiceStandArt]);
  objects.push([van.y,vanArt],[stall.y,stallArt],[bagging.y,()=>{
   if(!state.owned.harvest&&!state.owned.special&&!state.owned.pack&&!state.owned.nails)return;
   round(bagging.x-29,bagging.y-34,58,31,5,'#a76840');
@@ -786,7 +862,8 @@ function draw(){
  for(const [id,,, ,asset] of hires){
   for(let slot=0;slot<hiredCount(id);slot++){
    const a=workers[id][slot];objects.push([a.y,()=>{
-    actor(a,asset,a.walk);
+    const outfit=juiceOpen()&&((id==='pack'&&state.owned.juicePack)?'vo-verde-suco':(id==='stock'&&state.owned.juiceStock)?'vo-azul-suco':null);
+    actor(a,outfit||asset,a.walk);
     if(distracted.has(a))label('💤',a.x,a.y-109,'#ffdc80');
     else if(a.mealClock>=a.hungryAt)label('🍔',a.x,a.y-109,a.mealClock-a.hungryAt>=30?'#ffa38e':'#ffdc80');
    }]);
@@ -801,7 +878,7 @@ function draw(){
   actor(c,c.outfit||c.kind,!c.arrived);
   if(c===front&&c.arrived){
    const impatient=(c.waiting||0)>=customerPatience()-8;
-   label((impatient?'⌛ ':'🍊 × ')+c.order,c.x,c.y-105,impatient?'#ffa38e':'#ffda78');
+   label((impatient?'⌛ ':'')+(c.juice?'🥤 × ':'🍊 × ')+c.order,c.x,c.y-105,impatient?'#ffa38e':'#ffda78');
   }
   if(c.snackTrip)label('🍔',c.x,c.y-105,'#ffda78');
   if(c.angry)label('😠',Math.min(W-25,c.x),c.y-105,'#ffa38e');
@@ -897,11 +974,17 @@ function hud(){
   else if(activeTrees().every((_,i)=>orchard[i].fruit===0))hint='Pomar sem frutas. Aguarde a rebrota.';
  }
  if(!state.owned.snackClerk&&customers.some(c=>c.snackTrip))hint='Atenda o freguês na Vieiras Burguer.';
+ const juiceOrder=customers.find(customer=>!customer.leaving&&!customer.snackTrip);
+ if(juiceOrder?.juice&&state.juice<juiceOrder.order)hint='Prepare suco para o freguês.';
+ const juiceButton=el('makeJuice');
+ juiceButton.hidden=!juiceOpen()||dist(player,juiceStand)>=61;
+ juiceButton.disabled=juiceBatch()<=0;
+ juiceButton.textContent=juiceBatch()>0?'Fazer suco · '+juiceBatch()*3+' 🍊':state.juice>=12?'Estoque de suco cheio':'Faltam laranjas';
  const snackButton=el('buySnack');
  snackButton.hidden=!canVisitSnackStand();
  snackButton.disabled=state.snacks>=snackLimit()||state.cash<snackPrice();
  snackButton.textContent=state.snacks>=snackLimit()?'Limite de '+snackLimit()+' lanches':'Comprar lanche · R$ '+snackPrice();
- el('hint').hidden=!snackButton.hidden;
+ el('hint').hidden=!snackButton.hidden||!juiceButton.hidden;
  el('hint').textContent=elapsed<noticeAt?notice:hint;
  if(shop.open)for(const [id,,,price] of allOffers){
   const b=el('buy-'+id);b.disabled=!canBuy(id,price);
@@ -936,6 +1019,7 @@ mode.onchange=()=>{state.difficulty=Object.hasOwn(difficultyModes,mode.value)?mo
 el('store').onclick=()=>{keys.clear();stick=null;shop.showModal();hud();};
 el('close').onclick=()=>shop.close();
 el('buySnack').onclick=buySnack;
+el('makeJuice').onclick=()=>{if(dist(player,juiceStand)<61){makeJuice();hud();}};
 el('reset').onclick=()=>{shop.close();resetDialog.showModal();};
 el('cancelReset').onclick=()=>{resetDialog.close();shop.showModal();};
 el('confirmReset').onclick=()=>{
@@ -949,7 +1033,7 @@ shop.addEventListener('click',event=>{
  if(event.clientX<bounds.left||event.clientX>=bounds.right||event.clientY<bounds.top||event.clientY>=bounds.bottom)shop.close();
 });
 const controls=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!shop.open&&!resetDialog.open&&k==='e'&&!e.repeat){buySnack();}if(!shop.open&&!resetDialog.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!shop.open&&!resetDialog.open&&k==='e'&&!e.repeat){buySnack();el('makeJuice').onclick();}if(!shop.open&&!resetDialog.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 addEventListener('blur',()=>{keys.clear();stick=null;});
 canvas.onpointerdown=e=>{if(stick)return;canvas.setPointerCapture(e.pointerId);stick={id:e.pointerId,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY};};
@@ -974,6 +1058,8 @@ requestAnimationFrame(frame);
 
 
 })();
+
+
 
 
 
