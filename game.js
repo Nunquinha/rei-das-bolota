@@ -1035,7 +1035,36 @@ shop.addEventListener('click',event=>{
 const controls=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!shop.open&&!resetDialog.open&&k==='e'&&!e.repeat){buySnack();el('makeJuice').onclick();}if(!shop.open&&!resetDialog.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-addEventListener('blur',()=>{keys.clear();stick=null;});
+let touchOrigin=null, previousTap=null;
+function tapsAreClose(first,second,limit){
+ return Math.hypot(first.x-second.x,first.y-second.y)<=limit;
+}
+function onGameTouchStart(event){
+ if(event.touches.length!==1||event.target.closest('select')){
+  touchOrigin=previousTap=null;
+  return;
+ }
+ const touch=event.touches[0];
+ touchOrigin={x:touch.clientX,y:touch.clientY,id:touch.identifier,time:event.timeStamp};
+}
+function onGameTouchEnd(event){
+ const origin=touchOrigin;
+ touchOrigin=null;
+ if(!origin||event.touches.length!==0){previousTap=null;return;}
+ const touch=event.changedTouches[0];
+ const tap={x:touch.clientX,y:touch.clientY,time:event.timeStamp};
+ if(touch.identifier!==origin.id||tap.time-origin.time>320||!tapsAreClose(origin,tap,14)){
+  previousTap=null;return;
+ }
+ if(previousTap&&tap.time-previousTap.time<=360&&tapsAreClose(previousTap,tap,28)){
+  if(event.cancelable)event.preventDefault();
+ }
+ previousTap=tap;
+}
+addEventListener('touchstart',onGameTouchStart,{capture:true,passive:true});
+addEventListener('touchend',onGameTouchEnd,{capture:true,passive:false});
+addEventListener('touchcancel',()=>{touchOrigin=previousTap=null;},{capture:true,passive:true});
+addEventListener('blur',()=>{keys.clear();stick=null;touchOrigin=previousTap=null;});
 canvas.onpointerdown=e=>{if(stick)return;canvas.setPointerCapture(e.pointerId);stick={id:e.pointerId,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY};};
 canvas.onpointermove=e=>{if(stick?.id===e.pointerId){stick.x=e.clientX;stick.y=e.clientY;}};
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(stick?.id===e.pointerId)stick=null;};
@@ -1058,6 +1087,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
