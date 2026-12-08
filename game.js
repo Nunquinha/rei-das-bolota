@@ -66,6 +66,7 @@ function staffAvailable(role){
 }
 const items = [
  ['shop','Abrir a vendinha','Receba seus primeiros fregueses',24],
+ ['snackClerk','Atendente da Vieiras Burguer','Seu boneco de avental atende os pedidos de lanche sozinho',320],
  ['coffee','Cafezinho da equipe','Por 60 s a equipe anda mais rápido e não começa novos cochilos',65],
  ['van','Melhorar a van','Aumenta a capacidade em 50 laranjas por nível',68],
  ['plant','Plantar laranjeira','Plante um pé novo. Primeira safra em 25 s.',36],
@@ -83,7 +84,7 @@ const tint = {
  'ajudante-colheita':[49,12,187], 'vo-jaqueta-azul':[222,48,200],
  'vo-colete-verde':[162,45,150], 'vo-transporte':[320,75,270]
 };
-for (const id of ['protagonista','fregues','freguesa','irmas-metralha','vendedor-burguer',...hires.map(h=>h[4])]) {
+for (const id of ['protagonista','fregues','freguesa','freguesa-roupa-verde','irmas-metralha','vendedor-burguer',...hires.map(h=>h[4])]) {
  const img = new Image();
  sprites[id] = img;
  img.onload = () => {
@@ -147,7 +148,7 @@ function stage(){
  return maps.length;
 }
 function unlockStage(id){
- if(id==='nails')return 2;
+ if(id==='nails'||id==='snackClerk')return 2;
  const index=phaseUnlocks.findIndex(roles=>roles.includes(id));
  return index<0?1:index+1;
 }
@@ -169,6 +170,7 @@ function difficulty(){return difficultyModes[state.difficulty]||difficultyModes.
 function quote(id,base){
  const phase=stage()-1;
  const multiplier=1.35*difficulty().prices[phase]*[1.15,1.25,1.34,1.42,1.5,1.55][phase];
+ if(id==='snackClerk')return Math.round(base*difficulty().prices[phase]);
  if(staffUpgrades[id])return Math.round(base*multiplier*(1+upgradeLevel(id)*.8));
  if(id==='plant')return Math.round((base+24*planted())*multiplier*(1.5+.2*planted()));
  if(leveledUpgrades.includes(id))return Math.round(base*1.8**Math.min(3,upgradeLevel(id))*multiplier*(1.5+.2*upgradeLevel(id)));
@@ -276,7 +278,7 @@ function saleChime(){
  }
 }
 function sell(){
- const c=customers.find(v=>!v.leaving);
+ const c=customers.find(v=>!v.leaving&&!v.snackTrip);
  if(!c || !c.arrived || state.counter<c.order) return false;
  state.counter-=c.order;
  state.quickSales=(c.waiting||0)<=customerPatience()*.4?(state.quickSales||0)+1:0;
@@ -378,12 +380,28 @@ function updatePatrol(dt){
  }
 }
 function snackPrice(){return state.difficulty==='hard'||state.difficulty==='ruthless'?18:12;}
-function canVisitSnackStand(){return hires.some(([id])=>hiredCount(id)>0)&&dist(player,snackStand)<64;}
+function snackStandOpen(){return state.owned.shop||hires.some(([id])=>hiredCount(id)>0);}
+function canVisitSnackStand(){return snackStandOpen()&&dist(player,snackStand)<64;}
 function buySnack(){
  if(!canVisitSnackStand()||state.snacks>=3||state.cash<snackPrice())return;
  state.cash-=snackPrice();state.snacks++;
  say('Lanche comprado. Chegue perto do ajudante com fome.');
  save();hud();
+}
+let nextSnackOfferAt=60;
+const snackQueuePosition={x:snackStand.x+58,y:snackStand.y+34};
+function updateSnackCustomer(customer,dt){
+ if(!move(customer,snackQueuePosition,116,dt))return;
+ customer.snackWait=(customer.snackWait||0)+dt;
+ if(canVisitSnackStand()||(state.owned.snackClerk&&customer.snackWait>=2)){
+  earn(snackPrice());saleChime();
+  customer.snackTrip=false;customer.arrived=false;
+  say('Lanche vendido! +R$ '+snackPrice());save();
+ }else if(customer.snackWait>=customerPatience()){
+  customer.snackTrip=false;customer.leaving=true;customer.arrived=false;
+  customer.angry=true;customer.speech=null;
+  say('O freguês foi embora sem o lanche!');
+ }
 }
 function workerHunger(worker,dt){
  worker.mealClock+=dt;
@@ -506,14 +524,20 @@ function update(dt){
   next-=dt;
   if(next<=0&&customers.filter(c=>!c.leaving).length<4){
    const people=['fregues','freguesa'];
-   customers.push({...pathStart,kind:people[sequence%people.length],order:orderSize(sequence,state.served),leaving:false,arrived:false});
+   customers.push({...pathStart,kind:people[sequence%people.length],outfit:sequence%4===3?'freguesa-roupa-verde':null,order:orderSize(sequence,state.served),wantsSnack:sequence%3===1,leaving:false,arrived:false});
    sequence++;next=4;
   }
   let spot=0;
   for(let i=0;i<customers.length;i++){
    const c=customers[i];
+   if(c.snackTrip){updateSnackCustomer(c,dt);continue;}
    const target=c.leaving?pathStart:queuePosition(spot++);
    c.arrived=move(c,target,c.leaving?138:116,dt);
+   if(!c.leaving&&c.arrived&&spot===1&&c.wantsSnack&&elapsed>=nextSnackOfferAt&&!customers.some(other=>other.snackTrip)){
+    c.wantsSnack=false;c.snackTrip=true;c.arrived=false;c.speech=null;
+    nextSnackOfferAt=elapsed+60+Math.random()*25;
+    continue;
+   }
    if(!c.leaving&&c.arrived&&spot===1&&!c.greeted){
     c.greeted=true;
     if(c.kind==='fregues')customerSpeech(c,'Da um desconto ai Sogrão');
@@ -667,11 +691,12 @@ function actor(p,kind,walk=false,isPlayer=false){
  ctx.restore();
 }
 function drawDestination(){
- const order=customers.find(customer=>!customer.leaving);
+ const order=customers.find(customer=>!customer.leaving&&!customer.snackTrip);
  let target;
  const sleeping=[...distracted.keys()].filter(worker=>!worker.walk);
  if(sleeping.length)target=sleeping.reduce((nearest,worker)=>dist(player,worker)<dist(player,nearest)?worker:nearest);
  else if(state.bags&&state.stock+10<=capacity())target=van;
+ else if(!state.owned.snackClerk&&customers.some(customer=>customer.snackTrip))target=snackStand;
  else if(state.owned.shop&&order&&state.stock+state.counter>=order.order)target=stall;
  else if(state.ready&&state.bags<bagLimit())target=bagging;
  else target=activeTrees().filter(tree=>orchard[trees.indexOf(tree)].fruit>0)
@@ -731,7 +756,7 @@ function draw(){
  for(const [x,y] of [[78,185],[600,278],[675,398],[86,666],[188,755],[615,150]]){oval(x,y,24,11,'#69934f');oval(x+10,y-7,19,12,'#518448');oval(x-10,y-8,15,12,'#60984d');}
  drawDestination();
  const objects=activeTrees().map(t=>[t.y,()=>treeArt(t)]);
- if(hires.some(([id])=>hiredCount(id)>0))objects.push([snackStand.y,snackStandArt]);
+ if(snackStandOpen())objects.push([snackStand.y,snackStandArt]);
  objects.push([van.y,vanArt],[stall.y,stallArt],[bagging.y,()=>{
   if(!state.owned.harvest&&!state.owned.special&&!state.owned.pack&&!state.owned.nails)return;
   round(bagging.x-29,bagging.y-34,58,31,5,'#a76840');
@@ -751,13 +776,14 @@ function draw(){
   actor(patrol,'irmas-metralha',true);
   label(patrol.speech&&elapsed<patrol.speech.until?patrol.speech.text:'Irmãs Metralha',patrol.x,patrol.y-111,'#ffdc80');
  }]);
- const front=customers.find(customer=>!customer.leaving);
+ const front=customers.find(customer=>!customer.leaving&&!customer.snackTrip);
  for(const c of customers)objects.push([c.y,()=>{
-  actor(c,c.kind,!c.arrived);
+  actor(c,c.outfit||c.kind,!c.arrived);
   if(c===front&&c.arrived){
    const impatient=(c.waiting||0)>=customerPatience()-8;
    label((impatient?'⌛ ':'🍊 × ')+c.order,c.x,c.y-105,impatient?'#ffa38e':'#ffda78');
   }
+  if(c.snackTrip)label('🍔',c.x,c.y-105,'#ffda78');
   if(c.angry)label('😠',Math.min(W-25,c.x),c.y-105,'#ffa38e');
   if(c.speech&&elapsed<c.speech.until)label(c.speech.text,Math.min(W-110,c.x),c.y-(c.leaving?105:134),'#ffda78');
  }]);
@@ -846,6 +872,7 @@ function hud(){
   else if(state.loose>=80&&state.ready)hint='A sogra está abrindo espaço na mesa.';
   else if(activeTrees().every((_,i)=>orchard[i].fruit===0))hint='Pomar sem frutas. Aguarde a rebrota.';
  }
+ if(!state.owned.snackClerk&&customers.some(c=>c.snackTrip))hint='Atenda o freguês na Vieiras Burguer.';
  const snackButton=el('buySnack');
  snackButton.hidden=!canVisitSnackStand();
  snackButton.disabled=state.snacks>=3||state.cash<snackPrice();
@@ -918,6 +945,9 @@ requestAnimationFrame(frame);
 
 
 })();
+
+
+
 
 
 
