@@ -11,6 +11,7 @@ const player = {x:340,y:440};
 const van = {x:612,y:533}, bagging = {x:323,y:482}, stall = {x:411,y:640};
 const trees = [{x:166,y:260},{x:370,y:258},{x:236,y:378},{x:551,y:265},{x:100,y:477},{x:167,y:633},{x:324,y:575},{x:195,y:578},{x:375,y:333}];
 const treeCapacity=30, regrowSeconds=45, seedSeconds=25;
+const treeFallAt=new Map();
 const pathStart = {x:687,y:780};
 const snackStand={x:262,y:752};
 const maps = [
@@ -321,7 +322,7 @@ function collectForTeam(tree,id){
  const room=80-state.loose;
  if(id==='nails'&&patch.fruit>0&&patch.fruit<=room&&Math.random()<.16){
   state.loose+=harvest(tree,patch.fruit);
-  patch.time=70;patch.stump=true;
+  patch.time=70;patch.stump=true;treeFallAt.set(tree,elapsed);
   say('A Cirda derrubou um pé! Chegue perto para replantar.');
   playerSpeech={text:'Corta essa unha Beatriz pela Mor de Deus!!',until:elapsed+4};
   nextPlayerLine=scheduleSpeech();
@@ -557,8 +558,8 @@ function update(dt){
  if(action>0) return;
  const tree=activeTrees().filter(p=>dist(player,p)<63).sort((a,b)=>dist(player,a)-dist(player,b))[0];
  const patch=tree&&orchard[trees.indexOf(tree)];
- if(patch?.stump){
-  delete patch.stump;patch.seed=true;patch.time=Math.min(patch.time,seedSeconds);
+ if(patch?.stump&&elapsed-(treeFallAt.get(tree)??-Infinity)>=.8){
+  delete patch.stump;treeFallAt.delete(tree);patch.seed=true;patch.time=Math.min(patch.time,seedSeconds);
   say('Muda replantada!');save();action=.4;
  }else if(tree&&state.bags<bagLimit()&&harvest(tree,1)){
   state.fruit++;
@@ -609,6 +610,12 @@ function treeArt(t){
  const {x,y}=t;
  const patch=orchard[trees.indexOf(t)];
  if(patch.stump){
+  const progress=Math.min(1,Math.max(0,(elapsed-(treeFallAt.get(t)??-1))/.5));
+  ctx.save();ctx.translate(x,y-6);ctx.rotate(progress*progress*Math.PI*.47);
+  round(-7,-76,14,73,5,shading(-76,73,'#ad7445','#734a30'));
+  oval(2,-82,30,22,'#3f7348');oval(-14,-91,26,21,'#4e8d50');
+  oval(12,-103,29,25,'#5e9954');oval(-9,-109,17,16,'#75a75e');
+  ctx.restore();
   oval(x,y,24,8,'#243f2955');round(x-9,y-15,18,15,4,'#845736');
   oval(x,y-15,10,5,'#deaa72');label('Replantar',x,y+23);return;
  }
@@ -946,6 +953,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
