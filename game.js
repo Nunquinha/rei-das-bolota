@@ -498,7 +498,8 @@ function update(dt){
   a.walk=!move(a,target,(difficulty().speed+24*upgradeLevel("teamSpeed"))*(id==="nails"?.72:1)*(state.coffee>0?1.28:1)*pace,dt);
   if(a.walk){a.t=0;continue;}
   a.t+=dt*pace;
-  if(a.t<difficulty().workTime/(id==="sales"?1+.55*staffLevel(id):1)+(id==="nails"?.9:0)) continue;
+  const harvestDelay=a.step===0&&(id==='harvest'||id==='special')?2.3:0;
+  if(a.t<difficulty().workTime/(id==="sales"?1+.55*staffLevel(id):1)+(id==="nails"?.9:0)+harvestDelay) continue;
   a.t=0;a.step=1-a.step;
   if(a.step!==0){
    if(collects)collectForTeam(activeTree,id);
@@ -945,6 +946,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 

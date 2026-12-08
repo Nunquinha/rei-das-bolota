@@ -1,6 +1,6 @@
-const version = 'rei-das-bolota-offline-v29';
+const version = 'rei-das-bolota-offline-v30';
 const files = [
- './','index.html','game.js?v=29','manifest.webmanifest','icons/180.png','icons/192.png','icons/512.png',
+ './','index.html','game.js?v=30','manifest.webmanifest','icons/180.png','icons/192.png','icons/512.png',
  ...['protagonista','fregues','freguesa','ajudante-colheita','ajudante-especial','vo-colete-verde','vo-transporte','vo-jaqueta-azul','vo-balcao','cirda','irmas-metralha','vendedor-burguer','freguesa-roupa-verde'].map(name=>'assets/'+name+'.png')
 ];
 self.addEventListener('install', event => {
@@ -17,6 +17,7 @@ self.addEventListener('fetch', event => {
  }
  event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request)));
 });
+
 
 
 
