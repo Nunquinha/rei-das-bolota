@@ -67,6 +67,7 @@ function staffAvailable(role){
 }
 const items = [
  ['shop','Abrir a vendinha','Receba seus primeiros fregueses',24],
+ ['snackTray','Bandeja de lanches','Leve 5 lanches no nível 1 e 8 no nível 2',190],
  ['snackClerk','Atendente da Vieiras Burguer','Seu boneco de avental atende os pedidos de lanche sozinho',320],
  ['coffee','Cafezinho da equipe','Por 60 s a equipe anda mais rápido e não começa novos cochilos',65],
  ['van','Melhorar a van','Aumenta a capacidade em 50 laranjas por nível',68],
@@ -149,6 +150,7 @@ function stage(){
  return maps.length;
 }
 function unlockStage(id){
+ if(id==='snackTray')return 2+Math.min(1,upgradeLevel(id));
  if(id==='nails'||id==='snackClerk')return 2;
  const index=phaseUnlocks.findIndex(roles=>roles.includes(id));
  return index<0?1:index+1;
@@ -171,6 +173,7 @@ function difficulty(){return difficultyModes[state.difficulty]||difficultyModes.
 function quote(id,base){
  const phase=stage()-1;
  const multiplier=1.35*difficulty().prices[phase]*[1.15,1.25,1.34,1.42,1.5,1.55][phase];
+ if(id==='snackTray')return Math.round(base*difficulty().prices[phase]*(1+upgradeLevel(id)));
  if(id==='snackClerk')return Math.round(base*difficulty().prices[phase]);
  if(staffUpgrades[id])return Math.round(base*multiplier*(1+upgradeLevel(id)*.8));
  if(id==='plant')return Math.round((base+24*planted())*multiplier*(1.5+.2*planted()));
@@ -183,6 +186,7 @@ function canBuy(id,base){
  if(id==='coffee')return !(state.coffee>0)&&state.cash>=base&&hires.some(([role])=>hiredCount(role)>0);
  const phase=stage();
  if(state.cash<quote(id,base)||phase<unlockStage(id))return false;
+ if(id==='snackTray')return upgradeLevel(id)<2;
  if(id==='plant')return planted()<phase;
  if(leveledUpgrades.includes(id)){
   return upgradeLevel(id)<phase&&(id!=='teamSpeed'||hires.some(([role])=>hiredCount(role)>0));
@@ -380,11 +384,12 @@ function updatePatrol(dt){
   nextPatrolAt=elapsed+55+Math.random()*40;
  }
 }
+function snackLimit(){return [3,5,8][upgradeLevel("snackTray")]??3;}
 function snackPrice(){return state.difficulty==='hard'||state.difficulty==='ruthless'?18:12;}
 function snackStandOpen(){return state.owned.shop||hires.some(([id])=>hiredCount(id)>0);}
 function canVisitSnackStand(){return snackStandOpen()&&dist(player,snackStand)<64;}
 function buySnack(){
- if(!canVisitSnackStand()||state.snacks>=3||state.cash<snackPrice())return;
+ if(!canVisitSnackStand()||state.snacks>=snackLimit()||state.cash<snackPrice())return;
  state.cash-=snackPrice();state.snacks++;
  say('Lanche comprado. Chegue perto do ajudante com fome.');
  save();hud();
@@ -695,6 +700,13 @@ function actor(p,kind,walk=false,isPlayer=false){
   oval(0,-61,17,20,['#cf956b','#b87957','#e0a976','#a7664c'][n]);
   oval(0,-72,17,10,'#40352c');oval(-6,-62,2,2,'#332a25');oval(6,-62,2,2,'#332a25');
  }
+ if(isPlayer&&state.snacks&&state.owned.snackTray){
+  round(-46,-36,31,5,2,'#ad7650');
+  for(let i=0;i<Math.min(3,state.snacks);i++){
+   const x=-40+i*9;
+   oval(x,-39,5,4,'#ffbd60');round(x-4,-38,8,2,1,'#713d21');
+  }
+ }
  if(isPlayer&&state.bags){round(16,-45,28,29,9,'#844934');for(const [x,y] of [[22,-32],[35,-32],[29,-24]])orange(x,y,7);}
  ctx.restore();
 }
@@ -838,6 +850,10 @@ for(const [id,name,desc,price] of allOffers){
  title.textContent=name;subtitle.textContent=desc;detail.append(title,subtitle);row.append(detail,button);(staffUpgrades[id]?el("staffOffers"):offers).append(row);
  button.id='buy-'+id;button.addEventListener('click',()=>{
   if(!canBuy(id,price))return;
+  if(id==='snackTray'){
+   state.cash-=quote(id,price);state.owned[id]=upgradeLevel(id)+1;
+   say('Agora você pode levar '+snackLimit()+' lanches.');save();hud();return;
+  }
   if(id==='coffee'){
    state.cash-=price;state.coffee=60;say('Cafezinho servido!');save();hud();return;
   }
@@ -867,7 +883,7 @@ function hud(){
  timer.hidden=!waiting;
  if(waiting)timer.textContent=(waiting.seed?'Muda':'Rebrota')+' · '+Math.ceil(waiting.time)+' s';
  el('stats').textContent='R$ '+state.cash.toLocaleString('pt-BR');
- el('bagsHud').textContent=state.bags+'/'+bagLimit()+' sacos'+(state.snacks?' · 🍔 '+state.snacks:'');
+ el('bagsHud').textContent=state.bags+'/'+bagLimit()+' sacos'+(state.snacks?' · 🍔 '+state.snacks+'/'+snackLimit():'');
  const gain=el('cashGain');
  gain.hidden=elapsed>=cashUntil;
  if(!gain.hidden)gain.textContent='+ R$ '+recentCash.toLocaleString('pt-BR');
@@ -883,12 +899,17 @@ function hud(){
  if(!state.owned.snackClerk&&customers.some(c=>c.snackTrip))hint='Atenda o freguês na Vieiras Burguer.';
  const snackButton=el('buySnack');
  snackButton.hidden=!canVisitSnackStand();
- snackButton.disabled=state.snacks>=3||state.cash<snackPrice();
- snackButton.textContent=state.snacks>=3?'Limite de 3 lanches':'Comprar lanche · R$ '+snackPrice();
+ snackButton.disabled=state.snacks>=snackLimit()||state.cash<snackPrice();
+ snackButton.textContent=state.snacks>=snackLimit()?'Limite de '+snackLimit()+' lanches':'Comprar lanche · R$ '+snackPrice();
  el('hint').hidden=!snackButton.hidden;
  el('hint').textContent=elapsed<noticeAt?notice:hint;
  if(shop.open)for(const [id,,,price] of allOffers){
   const b=el('buy-'+id);b.disabled=!canBuy(id,price);
+  if(id==='snackTray'){
+   const level=upgradeLevel(id);
+   b.textContent=level===2?'Nível máximo':stage()<unlockStage(id)?'Fase '+unlockStage(id):'Nível '+(level+1)+' · R$ '+quote(id,price);
+   continue;
+  }
   if(id==='coffee'){b.textContent=state.coffee>0?Math.ceil(state.coffee)+' s restantes':'R$ '+price;continue;}
   if(staffUpgrades[id]){
    const level=upgradeLevel(id);
@@ -953,6 +974,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
