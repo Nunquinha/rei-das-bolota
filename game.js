@@ -118,7 +118,7 @@ for (const id of ['protagonista','fregues','freguesa','freguesa-roupa-verde','ir
    sprites[id]=layer;
   } catch {}
  };
- img.src = (window.gameAssets || {})[id] || 'assets/'+id+'.png';
+ img.src = (window.gameAssets || {})[id] || 'assets/'+id+'.png'+(id==='cirda'?'?v=35':'');
 }
 const empty = {difficulty:"easy",snacks:0,juice:0,juiceFruit:0,cash:0,fruit:0,bags:0,stock:0,counter:0,served:0,total:0,loose:0,ready:0,owned:{}};
 let state = structuredClone(empty);
@@ -1087,6 +1087,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 

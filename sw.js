@@ -1,7 +1,7 @@
-const version = 'rei-das-bolota-offline-v34';
+const version = 'rei-das-bolota-offline-v35';
 const files = [
- './','index.html','game.js?v=34','manifest.webmanifest','icons/180.png','icons/192.png','icons/512.png',
- ...['protagonista','fregues','freguesa','ajudante-colheita','ajudante-especial','vo-colete-verde','vo-transporte','vo-jaqueta-azul','vo-balcao','cirda','irmas-metralha','vendedor-burguer','freguesa-roupa-verde','vo-verde-suco','vo-azul-suco'].map(name=>'assets/'+name+'.png')
+ './','index.html','game.js?v=35','manifest.webmanifest','icons/180.png','icons/192.png','icons/512.png',
+ ...['protagonista','fregues','freguesa','ajudante-colheita','ajudante-especial','vo-colete-verde','vo-transporte','vo-jaqueta-azul','vo-balcao','cirda','irmas-metralha','vendedor-burguer','freguesa-roupa-verde','vo-verde-suco','vo-azul-suco'].map(name=>'assets/'+name+'.png'+(name==='cirda'?'?v=35':''))
 ];
 self.addEventListener('install', event => {
  event.waitUntil(caches.open(version).then(cache => cache.addAll(files)).then(() => self.skipWaiting()));
@@ -17,6 +17,7 @@ self.addEventListener('fetch', event => {
  }
  event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request)));
 });
+
 
 
 
