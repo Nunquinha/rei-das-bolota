@@ -1201,7 +1201,15 @@ const parkingLevels=[
  {name:'Pátio aberto',start:[58,243,-Math.PI/2],bay:[244,67,-Math.PI/2],crates:[[113,58,48,104],[231,189,61,46]]},
  {name:'Garagem apertada',start:[54,222,0],bay:[252,70,0],crates:[[27,34,146,60],[118,170,48,32],[245,124,48,85]]},
  {name:'Estoque da feira',start:[50,251,-Math.PI/2],bay:[254,246,0],crates:[[25,93,90,84],[156,98,117,84],[144,222,47,63]]},
- {name:'Vaga do porto',start:[55,58,0],bay:[241,218,-Math.PI/2],crates:[[32,114,103,53],[163,54,106,74],[79,217,112,51],[268,173,30,88]]}
+ {name:'Vaga do porto',start:[55,58,0],bay:[241,218,-Math.PI/2],crates:[[32,114,103,53],[163,54,106,74],[79,217,112,51],[268,173,30,88]]},
+ {name:'Supermercado · entrada',theme:'market',start:[53,240,0],bay:[249,73,-Math.PI/2],crates:[[122,46,29,65],[175,46,29,65],[273,46,29,65],[91,154,55,31]],cars:3},
+ {name:'Supermercado · carrinhos',theme:'market',start:[54,65,0],bay:[245,235,Math.PI/2],crates:[[120,112,85,36],[168,214,29,56],[271,214,28,56],[41,154,44,43]],cars:0},
+ {name:'Shopping · vagas cobertas',theme:'mall',start:[52,249,0],bay:[250,68,0],crates:[[57,64,62,24],[158,44,62,24],[150,150,35,48],[270,152,31,78]],cars:2},
+ {name:'Shopping · vaga em diagonal',theme:'mall',start:[47,241,-Math.PI/2],bay:[240,72,-Math.PI/4],crates:[[42,78,79,54],[159,148,73,43],[273,166,27,75]],cars:0},
+ {name:'Rua do Comércio · baliza',theme:'street',start:[55,232,0],bay:[179,68,0],crates:[[27,51,70,28],[237,51,66,28],[110,172,33,72]],cars:2},
+ {name:'Garagem do prédio · pilares',theme:'garage',start:[54,252,0],bay:[260,69,-Math.PI/2],crates:[[116,43,27,75],[183,43,27,75],[170,171,27,27],[57,125,45,45]],cars:2},
+ {name:'Centro comercial · vaga de ré',theme:'mall',reverse:true,start:[51,216,0],bay:[243,66,Math.PI/2],crates:[[124,44,29,64],[181,44,29,64],[272,44,29,64],[126,158,53,35]],cars:3},
+ {name:'Condomínio · garagem estreita',theme:'garage',reverse:true,start:[54,62,0],bay:[255,237,-Math.PI/2],crates:[[54,123,60,45],[156,102,53,62],[191,215,28,65],[282,215,21,65]],cars:0}
 ];
 const parkingControls=new Set();
 let wheelPointer=null,wheelOrigin=0,wheelSteer=0;
@@ -1243,9 +1251,9 @@ function updateParking(dt){
  else round.speed=0;
  const [bayX,bayY,bayAngle]=level.bay;
  const parked=Math.hypot(round.x-bayX,round.y-bayY)<13
-  &&Math.abs(Math.cos(round.angle-bayAngle))>.94&&Math.abs(round.speed)<9;
+    &&(level.reverse?Math.cos(round.angle-bayAngle):Math.abs(Math.cos(round.angle-bayAngle)))>.94&&Math.abs(round.speed)<9;
  round.aligned=parked?round.aligned+dt:0;
- el('basketScore').textContent='Fase '+(round.level+1)+' de '+parkingLevels.length+' · '+level.name;
+ el('basketScore').textContent='Fase '+(round.level+1)+' de '+parkingLevels.length+' · '+level.name+(level.reverse?' · De ré':'');
  if(round.aligned<.38)return;
  const first=!ownsPaint('paint-parking');
  if(first)state.owned['paint-parking']=true;
@@ -1291,14 +1299,31 @@ function drawExtraMini(g){
  const round=basketRound;
  if(miniMode==='parking'){
   const level=parkingLevels[round?.level??currentParkingLevel()];
-  g.fillStyle='#40494b';g.fillRect(6,6,308,288);
+  const floor={market:'#4a5354',mall:'#4b4c59',street:'#575653',garage:'#555659'}[level.theme]||'#40494b';
+  g.fillStyle=floor;g.fillRect(6,6,308,288);
+  if(level.theme){
+   g.fillStyle=level.theme==='market'?'#5d9268':level.theme==='mall'?'#7288a7':level.theme==='street'?'#96816d':'#9d875b';
+   g.fillRect(7,7,306,15);
+   g.fillStyle='#f1deb994';
+   for(let x=22;x<299;x+=28)g.fillRect(x,145,13,2);
+   if(level.theme==='market')for(let x=24;x<87;x+=11)g.fillRect(x,110,5,23);
+  }
   g.strokeStyle='#b2bdb4';g.strokeRect(9,9,302,282);
   const [bayX,bayY,bayAngle]=level.bay;
   g.save();g.translate(bayX,bayY);g.rotate(bayAngle);
   g.fillStyle='#6a994d';g.fillRect(-34,-18,68,36);
   g.strokeStyle='#dbefad';g.lineWidth=2;g.strokeRect(-34,-18,68,36);
   g.restore();
-  for(const [x,y,w,h] of level.crates){
+  for(const [index,[x,y,w,h]] of level.crates.entries()){
+   if(index<(level.cars||0)){
+    g.fillStyle='#23272d';g.fillRect(x+2,y+3,w,h);
+    g.fillStyle=['#c96a57','#8cb1bf','#d2a45a'][index%3];
+    g.beginPath();g.roundRect(x,y,w,h,6);g.fill();
+    g.fillStyle='#344851';
+    if(w>h){g.fillRect(x+w*.28,y+4,6,h-8);g.fillRect(x+w*.68,y+4,5,h-8);}
+    else{g.fillRect(x+4,y+h*.27,w-8,6);g.fillRect(x+4,y+h*.68,w-8,5);}
+    continue;
+   }
    g.fillStyle='#263334';g.fillRect(x+3,y+4,w,h);
    g.fillStyle='#ab724b';g.fillRect(x,y,w,h);
    g.strokeStyle='#d5a477';g.strokeRect(x+3,y+3,w-6,h-6);
@@ -1437,6 +1462,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
