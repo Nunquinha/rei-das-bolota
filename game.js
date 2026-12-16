@@ -4,6 +4,12 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 const el = id => document.getElementById(id);
 const shop = el('shop');
+const welcome = el('welcome');
+const minigames = el('minigames');
+const basketCanvas = el('basketCanvas');
+const basketContext = basketCanvas.getContext?.('2d');
+let basketRound=null, returnToWelcome=false, basketInviteUntil=0, miniMode="catch", swipeFrom=null;
+const basketWidth=320, basketHeight=300, basketFloor=270, basketHalfWidth=34;
 const resetDialog = el('resetDialog');
 const keys = new Set();
 const W = 720, H = 850;
@@ -353,7 +359,8 @@ function collectForTeam(tree,id){
  if(id==='nails'&&patch.fruit>0&&patch.fruit<=room&&Math.random()<.16){
   state.loose+=harvest(tree,patch.fruit);
   patch.time=70;patch.stump=true;treeFallAt.set(tree,elapsed);
-  say('A Cirda derrubou um pé! Chegue perto para replantar.');
+  basketInviteUntil=elapsed+12;
+  say('A Cirda derrubou um pé!');
   playerSpeech={text:'Corta essa unha Beatriz pela Mor de Deus!!',until:elapsed+4};
   nextPlayerLine=scheduleSpeech();
   harvestSpeech=cirdaSpeech=stockSpeech=packSpeech=carrySpeech=speech=null;
@@ -984,7 +991,8 @@ function hud(){
  snackButton.hidden=!canVisitSnackStand();
  snackButton.disabled=state.snacks>=snackLimit()||state.cash<snackPrice();
  snackButton.textContent=state.snacks>=snackLimit()?'Limite de '+snackLimit()+' lanches':'Comprar lanche · R$ '+snackPrice();
- el('hint').hidden=!snackButton.hidden||!juiceButton.hidden;
+ const invite=el('basketInvite');invite.hidden=elapsed>=basketInviteUntil||!snackButton.hidden||!juiceButton.hidden;
+ el('hint').hidden=!snackButton.hidden||!juiceButton.hidden||!invite.hidden;
  el('hint').textContent=elapsed<noticeAt?notice:hint;
  if(shop.open)for(const [id,,,price] of allOffers){
   const b=el('buy-'+id);b.disabled=!canBuy(id,price);
@@ -1033,7 +1041,7 @@ shop.addEventListener('click',event=>{
  if(event.clientX<bounds.left||event.clientX>=bounds.right||event.clientY<bounds.top||event.clientY>=bounds.bottom)shop.close();
 });
 const controls=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!shop.open&&!resetDialog.open&&k==='e'&&!e.repeat){buySnack();el('makeJuice').onclick();}if(!shop.open&&!resetDialog.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(minigames.open){if(basketRound&&controls.includes(k)){e.preventDefault();keys.add(k);}return;}if(welcome.open)return;if(!shop.open&&!resetDialog.open&&k==='e'&&!e.repeat){buySnack();el('makeJuice').onclick();}if(!shop.open&&!resetDialog.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let touchOrigin=null, previousTap=null;
 function tapsAreClose(first,second,limit){
@@ -1076,9 +1084,155 @@ function resize(){
 }
 addEventListener('resize',resize);resize();
 let last=0, nextHud=0;
+function newBasketRound(){
+ return {time:20,spawnIn:.35,x:basketWidth/2,fruit:[],caught:0,done:false,sparks:[]};
+}
+function moveBasket(x){
+ if(basketRound)basketRound.x=Math.max(basketHalfWidth,Math.min(basketWidth-basketHalfWidth,x));
+}
+function basketReward(caught){
+ const room=(bagLimit()-state.bags)*10-state.fruit;
+ const fruit=Math.max(0,Math.min(caught,room,15));
+ const count=state.fruit+fruit;
+ state.bags+=Math.floor(count/10);state.fruit=count%10;
+ if(fruit)save();
+ return fruit;
+}
+function sliceFruit(from,to){
+ const round=basketRound;
+ if(!round||round.done||miniMode!=='slice')return;
+ const dx=to.x-from.x,dy=to.y-from.y,length=dx*dx+dy*dy;
+ if(length<4)return;
+ round.fruit=round.fruit.filter(fruit=>{
+  const fraction=Math.max(0,Math.min(1,((fruit.x-from.x)*dx+(fruit.y-from.y)*dy)/length));
+  if(Math.hypot(fruit.x-from.x-dx*fraction,fruit.y-from.y-dy*fraction)>16)return true;
+  round.caught++;
+  round.sparks.push({x:fruit.x,y:fruit.y,time:.32});
+  return false;
+ });
+}
+function updateBasket(dt){
+ const round=basketRound;
+ if(!round||round.done)return;
+ round.time=Math.max(0,round.time-dt);
+ const direction=Number(keys.has('arrowright')||keys.has('d'))-Number(keys.has('arrowleft')||keys.has('a'));
+ if(direction)moveBasket(round.x+direction*235*dt);
+ round.spawnIn-=dt;
+ if(round.spawnIn<=0&&round.time>1.1){
+  const x=23+Math.random()*(basketWidth-46);
+  round.fruit.push(miniMode==='slice'?{x,y:basketHeight+12,speed:-335-Math.random()*110,vx:(basketWidth/2-x)*.55}:{x,y:15,speed:116+Math.random()*55});
+  round.spawnIn+=.58;
+ }
+ round.fruit=round.fruit.filter(item=>{
+  item.y+=item.speed*dt;
+  if(miniMode==='slice'){item.x+=item.vx*dt;item.speed+=410*dt;return item.speed<0||item.y<basketHeight+20;}
+  if(item.y<basketFloor)return true;
+  if(Math.abs(item.x-round.x)<=basketHalfWidth+8)round.caught++;
+  return false;
+ });
+ round.sparks=round.sparks.filter(spark=>(spark.time-=dt)>0);
+ el('basketScore').textContent=Math.ceil(round.time)+' s · '+round.caught+' laranjas';
+ if(round.time===0){
+  round.done=true;
+  const reward=basketReward(round.caught);
+  el('basketScore').textContent=round.caught+(miniMode==='slice'?' cortadas':' apanhadas')+' · '+reward+' na sua sacola';
+  el('basketStart').hidden=false;
+  el('basketStart').textContent='Jogar de novo';
+  el('basketReaction').hidden=false;
+ }
+}
+function drawBasket(){
+ if(!basketContext||!minigames.open)return;
+ const g=basketContext;
+ g.fillStyle='#264936';g.fillRect(0,0,basketWidth,basketHeight);
+ g.fillStyle='#31583d';g.fillRect(0,250,basketWidth,50);
+ const sprite=sprites.cirda;
+ if(sprite?.complete&&sprite.naturalHeight){
+  g.globalAlpha=.24;
+  const height=224,width=height*sprite.naturalWidth/sprite.naturalHeight;
+  g.drawImage(sprite,(basketWidth-width)/2,32,width,height);
+  g.globalAlpha=1;
+ }
+ const round=basketRound;
+ for(const item of round?.fruit||[]){
+  g.fillStyle='#ffae40';g.beginPath();g.arc(item.x,item.y,10,0,Math.PI*2);g.fill();
+  g.fillStyle='#a5ca72';g.fillRect(item.x,item.y-12,7,4);
+ }
+ if(miniMode==='slice'){
+  for(const spark of round?.sparks||[]){
+   g.globalAlpha=spark.time/.32;
+   g.fillStyle='#ffd170';
+   const gap=3+(.32-spark.time)*25;
+   for(const direction of [-1,1]){
+    g.beginPath();g.arc(spark.x+direction*gap,spark.y,10,direction<0?Math.PI*.5:-Math.PI*.5,direction<0?Math.PI*1.5:Math.PI*.5);g.closePath();g.fill();
+   }
+   g.globalAlpha=1;
+  }
+  return;
+ }
+ const x=round?.x??basketWidth/2;
+ g.fillStyle='#b97543';g.beginPath();
+ g.moveTo(x-basketHalfWidth,basketFloor);g.lineTo(x+basketHalfWidth,basketFloor);
+ g.lineTo(x+25,292);g.lineTo(x-25,292);g.closePath();g.fill();
+ g.fillStyle='#efb875';g.fillRect(x-basketHalfWidth,basketFloor,2*basketHalfWidth,5);
+}
+function chooseMiniMode(mode){
+ miniMode=mode;basketRound=null;swipeFrom=null;keys.clear();
+ el('basketTitle').textContent=mode==='slice'?'Desafio das Unhas':'Cesta da Cirda';
+ el('basketHelp').textContent=mode==='slice'?'Deslize sobre as laranjas no ar.':'Arraste a cesta ou use as setas para pegar as laranjas.';
+ el('miniCatch').setAttribute?.('aria-pressed',mode==='catch');
+ el('miniSlice').setAttribute?.('aria-pressed',mode==='slice');
+ el('basketStart').hidden=false;
+ el('basketStart').textContent='Jogar';
+ el('basketScore').textContent='20 segundos';
+ el('basketReaction').hidden=true;
+}
+el('miniCatch').onclick=()=>chooseMiniMode('catch');
+el('miniSlice').onclick=()=>chooseMiniMode('slice');
+function openMinigames(fromWelcome=false){
+ returnToWelcome=fromWelcome;
+ keys.clear();stick=null;basketRound=null;
+ if(welcome.open)welcome.close();
+ if(shop.open)shop.close();
+ chooseMiniMode('catch');
+ minigames.showModal();
+}
+function closeMinigames(){
+ keys.clear();basketRound=null;minigames.close();
+ if(returnToWelcome)welcome.showModal();
+}
+el('welcomePlay').onclick=()=>welcome.close();
+el('welcomeMini').onclick=()=>openMinigames(true);
+el('shopMini').onclick=()=>openMinigames();
+el('basketInvite').onclick=()=>{basketInviteUntil=0;openMinigames();};
+el('basketBack').onclick=closeMinigames;
+minigames.addEventListener('cancel',event=>{event.preventDefault();closeMinigames();});
+el('basketStart').onclick=()=>{
+ keys.clear();basketRound=newBasketRound();el('basketStart').hidden=true;el('basketReaction').hidden=true;
+};
+function miniCoordinates(event){
+ const bounds=basketCanvas.getBoundingClientRect();
+ return {x:(event.clientX-bounds.left)*basketWidth/bounds.width,y:(event.clientY-bounds.top)*basketHeight/bounds.height};
+}
+basketCanvas.onpointerdown=event=>{
+ if(!event.isPrimary)return;
+ basketCanvas.setPointerCapture(event.pointerId);
+ const point=miniCoordinates(event);
+ if(miniMode==='slice')swipeFrom=point;
+ else moveBasket(point.x);
+};
+basketCanvas.onpointermove=event=>{
+ if(!basketCanvas.hasPointerCapture(event.pointerId))return;
+ const point=miniCoordinates(event);
+ if(miniMode==='slice'&&swipeFrom){sliceFruit(swipeFrom,point);swipeFrom=point;}
+ else if(miniMode==='catch')moveBasket(point.x);
+};
+basketCanvas.onlostpointercapture=()=>{swipeFrom=null;};
+welcome.showModal();
 function frame(now){
  const dt=Math.min(.04,(now-(last||now))/1000);last=now;
- if(!shop.open&&!resetDialog.open)update(dt);
+ if(minigames.open){updateBasket(dt);drawBasket();}
+ else if(!welcome.open&&!shop.open&&!resetDialog.open)update(dt);
  if(now>=nextHud){hud();nextHud=now+120;}
  draw();requestAnimationFrame(frame);
 }
@@ -1087,6 +1241,9 @@ requestAnimationFrame(frame);
 
 
 })();
+
+
+
 
 
 

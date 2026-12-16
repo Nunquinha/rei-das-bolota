@@ -47,13 +47,34 @@ article small{margin-top:3px;color:#d4dec8}
 #resetDialog{padding:16px}
 .reset-actions{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:365px){.brand-fruit{display:none}.brand{padding-inline:8px}#hint{font-size:13px}}
+.menu-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:15px}
+#welcome,#minigames{padding:16px}
+#welcome h2{font-size:clamp(22px,6vw,32px)}
+#welcomeMini,#basketBack,#shopMini{background:#304b39;color:#fff3d5;border-color:#63745f;box-shadow:none}
+#shopMini{width:100%;margin-bottom:10px}
+#basketCanvas{width:min(100%,320px,52dvh);height:auto;margin:12px auto;border-radius:12px;touch-action:none}
+.mini-modes{margin:0 0 10px}.mini-modes button[aria-pressed="false"]{background:#304b39;color:#fff3d5;border-color:#63745f;box-shadow:none}#basketScore{font-weight:850;color:#ffe0a0}
 </style>
 <header><div class="panel brand"><span class="brand-fruit" aria-hidden="true"></span><div><h1>REI DAS BOLOTA</h1><small id="phase"></small><small id="progress"></small></div></div><div class="panel stats"><span class="cash"><span aria-hidden="true">🪙</span> <span id="stats"></span></span><small id="bagsHud"></small><small id="cashGain" hidden></small><small id="orchardTimer" hidden></small></div></header>
 <canvas id="game" aria-label="Mapa do pomar. Use as setas, WASD ou arraste na tela para andar."></canvas>
-<footer><div class="panel" id="hint"></div><button id="buySnack" hidden>Comprar lanche</button><button id="makeJuice" hidden>Fazer suco</button><button id="store">Melhorias</button></footer>
-<dialog id="shop"><div class="shop-top"><h2>Melhorias</h2><button id="close">Fechar</button></div><label class="difficulty">Dificuldade <select id="difficulty"><option value="relaxed">modo sossegado</option><option value="easy">modo facer</option><option value="hard">modo dificer</option><option value="ruthless">modo sem dó</option></select></label><div id="offers"></div><details class="staff-upgrades"><summary>Melhorias dos ajudantes</summary><div id="staffOffers"></div></details><button class="reset-link" id="reset">Recomeçar partida</button></dialog><dialog id="resetDialog"><h2>Recomeçar do zero?</h2><p>O dinheiro, os ajudantes e as melhorias desta partida serão apagados.</p><div class="reset-actions"><button id="cancelReset">Continuar jogando</button><button id="confirmReset">Recomeçar do zero</button></div></dialog>
-<script src="game.js?v=35"></script>
+<footer><div class="panel" id="hint"></div><button id="buySnack" hidden>Comprar lanche</button><button id="makeJuice" hidden>Fazer suco</button><button id="basketInvite" hidden>Cesta da Cirda</button><button id="store">Melhorias</button></footer>
+<dialog id="shop"><div class="shop-top"><h2>Melhorias</h2><button id="close">Fechar</button></div><label class="difficulty">Dificuldade <select id="difficulty"><option value="relaxed">modo sossegado</option><option value="easy">modo facer</option><option value="hard">modo dificer</option><option value="ruthless">modo sem dó</option></select></label><button id="shopMini">Minijogos</button><div id="offers"></div><details class="staff-upgrades"><summary>Melhorias dos ajudantes</summary><div id="staffOffers"></div></details><button class="reset-link" id="reset">Recomeçar partida</button></dialog><dialog id="resetDialog"><h2>Recomeçar do zero?</h2><p>O dinheiro, os ajudantes e as melhorias desta partida serão apagados.</p><div class="reset-actions"><button id="cancelReset">Continuar jogando</button><button id="confirmReset">Recomeçar do zero</button></div></dialog>
+<dialog id="welcome" aria-labelledby="welcomeTitle">
+ <h2 id="welcomeTitle">Rei das Bolota</h2>
+ <div class="menu-actions"><button id="welcomePlay">Entrar no pomar</button><button id="welcomeMini">Minijogos</button></div>
+</dialog>
+<dialog id="minigames" aria-labelledby="basketTitle">
+ <div class="shop-top"><h2 id="basketTitle">Cesta da Cirda</h2><button id="basketBack">Voltar</button></div>
+ <div class="menu-actions mini-modes"><button id="miniCatch" aria-pressed="true">Cesta</button><button id="miniSlice" aria-pressed="false">Unhas</button></div><small id="basketHelp">Arraste a cesta ou use as setas para pegar as laranjas.</small>
+ <canvas id="basketCanvas" width="320" height="300" aria-label="Cesta da Cirda"></canvas>
+ <div id="basketScore"></div><p id="basketReaction" hidden>“Corta essa unha Beatriz pela Mor de Deus!!”</p>
+ <div class="menu-actions"><button id="basketStart">Jogar</button></div>
+</dialog>
+<script src="game.js?v=36"></script>
 <script>if('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(console.error);</script></html>
+
+
+
 
 
 
