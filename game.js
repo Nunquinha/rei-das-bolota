@@ -1194,7 +1194,7 @@ const miniTitles={catch:'Cesta da Cirda',slice:'Desafio das Unhas',parking:'Esta
 const miniHelp={
  catch:'Arraste a cesta ou use as setas para pegar as laranjas.',
  slice:'Deslize sobre as laranjas no ar.',
- parking:'Segure Acelerar ou Ré e vire com as setas. Pare com a van alinhada na vaga verde.',
+ parking:'Arraste o volante enquanto segura Acelerar ou Ré. Pare alinhado na vaga verde.',
  burger:'Toque nos ingredientes na ordem do pedido e entregue 3 lanches.'
 };
 const parkingLevels=[
@@ -1204,6 +1204,15 @@ const parkingLevels=[
  {name:'Vaga do porto',start:[55,58,0],bay:[241,218,-Math.PI/2],crates:[[32,114,103,53],[163,54,106,74],[79,217,112,51],[268,173,30,88]]}
 ];
 const parkingControls=new Set();
+let wheelPointer=null,wheelOrigin=0,wheelSteer=0;
+function setWheelSteer(value){
+ wheelSteer=Math.abs(value)<.07?0:Math.max(-1,Math.min(1,value));
+ el('parkingWheel').style?.setProperty('--wheel-angle',wheelSteer*100+'deg');
+}
+function resetParkingControls(){
+ parkingControls.clear();wheelPointer=null;setWheelSteer(0);
+ for(const id of ['parkingGas','parkingReverse'])el(id).setAttribute?.('aria-pressed','false');
+}
 function currentParkingLevel(){
  return Math.min(parkingLevels.length-1,Number(state.parkingLevel)||0);
 }
@@ -1224,10 +1233,10 @@ function updateParking(dt){
  const level=parkingLevels[round.level];
  const held=(key,letter,button)=>keys.has(key)||keys.has(letter)||parkingControls.has(button);
  const throttle=Number(held('arrowup','w','parkingGas'))-Number(held('arrowdown','s','parkingReverse'));
- const steer=Number(held('arrowright','d','parkingRight'))-Number(held('arrowleft','a','parkingLeft'));
- const target=throttle*(throttle<0?48:77);
- round.speed+=(target-round.speed)*Math.min(1,dt*7);
- const angle=round.angle+steer*round.speed*.045*dt;
+ const steer=(Number(keys.has('arrowright')||keys.has('d'))-Number(keys.has('arrowleft')||keys.has('a')))||wheelSteer;
+ const target=throttle*(throttle<0?39:62);
+ round.speed+=(target-round.speed)*Math.min(1,dt*(throttle?5:12));
+ const angle=round.angle+steer*round.speed*.052*dt;
  const x=round.x+Math.cos(angle)*round.speed*dt;
  const y=round.y+Math.sin(angle)*round.speed*dt;
  if(parkingIsClear(x,y,angle,level.crates)){round.x=x;round.y=y;round.angle=angle;}
@@ -1251,7 +1260,7 @@ function finishExtraMini(message){
  el('basketScore').textContent=message;
  el('basketStart').hidden=false;el('basketStart').textContent='Jogar de novo';
  el('burgerControls').hidden=true;
- el('parkingControls').hidden=true;el('miniFinish').hidden=true;parkingControls.clear();
+ el('parkingControls').hidden=true;el('miniFinish').hidden=true;resetParkingControls();
 }
 function addIngredient(ingredient){
  const round=basketRound;
@@ -1335,7 +1344,7 @@ function chooseMiniMode(mode){
   el(id).setAttribute?.('aria-pressed',mode===value);
  }
  el('burgerControls').hidden=true;
- el('parkingControls').hidden=true;el('miniFinish').hidden=true;parkingControls.clear();
+ el('parkingControls').hidden=true;el('miniFinish').hidden=true;resetParkingControls();
  el('basketStart').hidden=false;
  el('basketStart').textContent='Jogar';
  el('basketScore').textContent='';
@@ -1357,7 +1366,7 @@ function openMinigames(fromWelcome=false){
  minigames.showModal();
 }
 function closeMinigames(){
- keys.clear();parkingControls.clear();basketRound=null;minigames.close();
+ keys.clear();resetParkingControls();basketRound=null;minigames.close();
  if(returnToWelcome)welcome.showModal();
 }
 el('welcomePlay').onclick=()=>welcome.close();
@@ -1397,10 +1406,23 @@ basketCanvas.onpointermove=event=>{
  else if(miniMode==='catch')moveBasket(point.x);
 };
 basketCanvas.onlostpointercapture=()=>{swipeFrom=null;};
-for(const id of ['parkingGas','parkingReverse','parkingLeft','parkingRight']){
+const parkingWheel=el('parkingWheel');
+parkingWheel.onpointerdown=event=>{
+ if(wheelPointer!==null)return;
+ wheelPointer=event.pointerId;wheelOrigin=event.clientX;
+ parkingWheel.setPointerCapture(event.pointerId);
+};
+parkingWheel.onpointermove=event=>{
+ if(event.pointerId===wheelPointer)setWheelSteer((event.clientX-wheelOrigin)/45);
+};
+parkingWheel.onpointerup=parkingWheel.onpointercancel=parkingWheel.onlostpointercapture=event=>{
+ if(event.pointerId===wheelPointer){wheelPointer=null;setWheelSteer(0);}
+};
+addEventListener('blur',resetParkingControls);
+for(const id of ['parkingGas','parkingReverse']){
  const button=el(id);
- button.onpointerdown=event=>{button.setPointerCapture(event.pointerId);parkingControls.add(id);};
- button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>parkingControls.delete(id);
+ button.onpointerdown=event=>{button.setPointerCapture(event.pointerId);parkingControls.add(id);button.setAttribute('aria-pressed','true');};
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>{parkingControls.delete(id);button.setAttribute('aria-pressed','false');};
 }
 welcome.showModal();
 function frame(now){
@@ -1415,6 +1437,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
