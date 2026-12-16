@@ -1042,7 +1042,7 @@ shop.addEventListener('click',event=>{
  if(event.clientX<bounds.left||event.clientX>=bounds.right||event.clientY<bounds.top||event.clientY>=bounds.bottom)shop.close();
 });
 const controls=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(minigames.open){if(basketRound&&controls.includes(k)){e.preventDefault();if(miniMode==="parking"){if(!e.repeat)parkingKey(k);}else keys.add(k);}return;}if(welcome.open)return;if(!shop.open&&!resetDialog.open&&k==='e'&&!e.repeat){buySnack();el('makeJuice').onclick();}if(!shop.open&&!resetDialog.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(minigames.open){if(basketRound&&controls.includes(k)){e.preventDefault();keys.add(k);}return;}if(welcome.open)return;if(!shop.open&&!resetDialog.open&&k==='e'&&!e.repeat){buySnack();el('makeJuice').onclick();}if(!shop.open&&!resetDialog.open&&controls.includes(k)){e.preventDefault();keys.add(k);}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let touchOrigin=null, previousTap=null;
 function tapsAreClose(first,second,limit){
@@ -1086,7 +1086,7 @@ function resize(){
 addEventListener('resize',resize);resize();
 let last=0, nextHud=0;
 function newBasketRound(){
- return {time:20,spawnIn:.35,x:basketWidth/2,fruit:[],caught:0,done:false,sparks:[]};
+ return {spawnIn:.35,x:basketWidth/2,fruit:[],caught:0,done:false,sparks:[]};
 }
 function moveBasket(x){
  if(basketRound)basketRound.x=Math.max(basketHalfWidth,Math.min(basketWidth-basketHalfWidth,x));
@@ -1116,11 +1116,11 @@ function updateBasket(dt){
  const round=basketRound;
  if(!round||round.done)return;
  if(miniMode==='parking'||miniMode==='burger'){updateExtraMini(dt);return;}
- round.time=Math.max(0,round.time-dt);
+
  const direction=Number(keys.has('arrowright')||keys.has('d'))-Number(keys.has('arrowleft')||keys.has('a'));
  if(direction)moveBasket(round.x+direction*235*dt);
  round.spawnIn-=dt;
- if(round.spawnIn<=0&&round.time>1.1){
+ if(round.spawnIn<=0){
   const x=23+Math.random()*(basketWidth-46);
   round.fruit.push(miniMode==='slice'?{x,y:basketHeight+12,speed:-335-Math.random()*110,vx:(basketWidth/2-x)*.55,radius:7+Math.random()*10}:{x,y:15,speed:116+Math.random()*55});
   round.spawnIn+=.58;
@@ -1133,15 +1133,21 @@ function updateBasket(dt){
   return false;
  });
  round.sparks=round.sparks.filter(spark=>(spark.time-=dt)>0);
- el('basketScore').textContent=Math.ceil(round.time)+' s · '+round.caught+' laranjas';
- if(round.time===0){
-  round.done=true;
-  const reward=basketReward(round.caught);
-  el('basketScore').textContent=round.caught+(miniMode==='slice'?' cortadas':' apanhadas')+' · '+reward+' na sua sacola';
-  el('basketStart').hidden=false;
-  el('basketStart').textContent='Jogar de novo';
-  el('basketReaction').hidden=false;
- }
+ el('basketScore').textContent=round.caught+' laranjas';
+}
+el('miniFinish').onclick=()=>{
+ if(!basketRound||basketRound.done)return;
+ basketRound.done=true;
+ const reward=basketReward(basketRound.caught);
+ finishExtraMini(basketRound.caught+' laranjas · '+reward+' na sua sacola');
+ el('basketReaction').hidden=false;
+};
+function miniOrange(g,item){
+ const radius=item.radius??10;
+ const color=g.createRadialGradient(item.x-radius*.3,item.y-radius*.4,1,item.x,item.y,radius);
+ color.addColorStop(0,'#ffe48a');color.addColorStop(.6,'#ffad38');color.addColorStop(1,'#dd6524');
+ g.fillStyle=color;g.beginPath();g.arc(item.x,item.y,radius,0,Math.PI*2);g.fill();
+ g.fillStyle='#a5ca72';g.beginPath();g.ellipse(item.x+3,item.y-radius,6,2.5,-.45,0,Math.PI*2);g.fill();
 }
 function drawBasket(){
  if(!basketContext||!minigames.open)return;
@@ -1157,11 +1163,7 @@ function drawBasket(){
   g.globalAlpha=1;
  }
  const round=basketRound;
- for(const item of round?.fruit||[]){
-  const radius=item.radius??10;
-  g.fillStyle='#ffae40';g.beginPath();g.arc(item.x,item.y,radius,0,Math.PI*2);g.fill();
-  g.fillStyle='#a5ca72';g.fillRect(item.x,item.y-radius-2,Math.max(4,radius*.7),3);
- }
+ for(const item of round?.fruit||[])miniOrange(g,item);
  if(miniMode==='slice'){
   for(const spark of round?.sparks||[]){
    g.globalAlpha=spark.time/.32;
@@ -1185,47 +1187,81 @@ function drawBasket(){
  g.fillStyle='#b97543';g.beginPath();
  g.moveTo(x-basketHalfWidth,basketFloor);g.lineTo(x+basketHalfWidth,basketFloor);
  g.lineTo(x+25,292);g.lineTo(x-25,292);g.closePath();g.fill();
+ for(let y=278;y<=289;y+=4){g.fillStyle='#e6a96b';g.fillRect(x-26,y,52,1.5);}
  g.fillStyle='#efb875';g.fillRect(x-basketHalfWidth,basketFloor,2*basketHalfWidth,5);
 }
 const miniTitles={catch:'Cesta da Cirda',slice:'Desafio das Unhas',parking:'Estacione a Van',burger:'Hambúrguer da Casa'};
 const miniHelp={
  catch:'Arraste a cesta ou use as setas para pegar as laranjas.',
  slice:'Deslize sobre as laranjas no ar.',
- parking:'Deslize ou use as setas para chegar à vaga verde sem bater nas caixas.',
+ parking:'Segure Acelerar ou Ré e vire com as setas. Pare com a van alinhada na vaga verde.',
  burger:'Toque nos ingredientes na ordem do pedido e entregue 3 lanches.'
 };
-const parkingCrates=new Set(['1,0','1,1','1,2','3,2','4,2','5,2','3,4','2,4','1,4','4,4','4,5']);
+const parkingLevels=[
+ {name:'Pátio aberto',start:[58,243,-Math.PI/2],bay:[244,67,-Math.PI/2],crates:[[113,58,48,104],[231,189,61,46]]},
+ {name:'Garagem apertada',start:[54,222,0],bay:[252,70,0],crates:[[27,34,146,60],[118,170,48,32],[245,124,48,85]]},
+ {name:'Estoque da feira',start:[50,251,-Math.PI/2],bay:[254,246,0],crates:[[25,93,90,84],[156,98,117,84],[144,222,47,63]]},
+ {name:'Vaga do porto',start:[55,58,0],bay:[241,218,-Math.PI/2],crates:[[32,114,103,53],[163,54,106,74],[79,217,112,51],[268,173,30,88]]}
+];
+const parkingControls=new Set();
+function currentParkingLevel(){
+ return Math.min(parkingLevels.length-1,Number(state.parkingLevel)||0);
+}
+function parkingIsClear(x,y,angle,crates){
+ for(const offset of [-13,0,13]){
+  const px=x+Math.cos(angle)*offset,py=y+Math.sin(angle)*offset;
+  if(px<14||px>306||py<14||py>286)return false;
+  for(const [left,top,width,height] of crates){
+   const nearX=Math.max(left,Math.min(left+width,px));
+   const nearY=Math.max(top,Math.min(top+height,py));
+   if(Math.hypot(px-nearX,py-nearY)<10)return false;
+  }
+ }
+ return true;
+}
+function updateParking(dt){
+ const round=basketRound;
+ const level=parkingLevels[round.level];
+ const held=(key,letter,button)=>keys.has(key)||keys.has(letter)||parkingControls.has(button);
+ const throttle=Number(held('arrowup','w','parkingGas'))-Number(held('arrowdown','s','parkingReverse'));
+ const steer=Number(held('arrowright','d','parkingRight'))-Number(held('arrowleft','a','parkingLeft'));
+ const target=throttle*(throttle<0?48:77);
+ round.speed+=(target-round.speed)*Math.min(1,dt*7);
+ const angle=round.angle+steer*round.speed*.045*dt;
+ const x=round.x+Math.cos(angle)*round.speed*dt;
+ const y=round.y+Math.sin(angle)*round.speed*dt;
+ if(parkingIsClear(x,y,angle,level.crates)){round.x=x;round.y=y;round.angle=angle;}
+ else round.speed=0;
+ const [bayX,bayY,bayAngle]=level.bay;
+ const parked=Math.hypot(round.x-bayX,round.y-bayY)<13
+  &&Math.abs(Math.cos(round.angle-bayAngle))>.94&&Math.abs(round.speed)<9;
+ round.aligned=parked?round.aligned+dt:0;
+ el('basketScore').textContent='Fase '+(round.level+1)+' de '+parkingLevels.length+' · '+level.name;
+ if(round.aligned<.38)return;
+ const first=!ownsPaint('paint-parking');
+ if(first)state.owned['paint-parking']=true;
+ const next=round.level+1;
+ state.parkingLevel=next<parkingLevels.length?next:0;save();
+ finishExtraMini(first?'Estacionou! Pintura Dourada da Garagem liberada.':next===parkingLevels.length?'Garagem completa!':'Estacionou direitinho!');
+ el('basketStart').textContent=next<parkingLevels.length?'Próxima fase':'Recomeçar da fase 1';
+}
 const burgerRecipes=[['Pão','Carne','Queijo','Pão'],['Pão','Salada','Carne','Pão'],['Pão','Carne','Salada','Queijo','Pão']];
 function finishExtraMini(message){
  basketRound.done=true;
  el('basketScore').textContent=message;
  el('basketStart').hidden=false;el('basketStart').textContent='Jogar de novo';
  el('burgerControls').hidden=true;
-}
-function parkingStep(dx,dy){
- const round=basketRound;
- if(!round||round.done||miniMode!=='parking')return;
- const x=round.column+dx,y=round.row+dy;
- if(x<0||x>6||y<0||y>5||parkingCrates.has(x+','+y)){round.time=Math.max(0,round.time-2);return;}
- round.column=x;round.row=y;
- if(x===6&&y===0){
-  const first=!ownsPaint('paint-parking');
-  if(first){state.owned['paint-parking']=true;save();}
-  finishExtraMini(first?'Estacionou! Pintura Dourada da Garagem liberada.':'Estacionou direitinho!');
- }
-}
-function parkingKey(key){
- const delta={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]}[key];
- if(delta)parkingStep(...delta);
+ el('parkingControls').hidden=true;el('miniFinish').hidden=true;parkingControls.clear();
 }
 function addIngredient(ingredient){
  const round=basketRound;
  if(!round||round.done||miniMode!=='burger')return;
  const recipe=burgerRecipes[round.served];
  if(ingredient!==recipe[round.ingredient]){
-  round.ingredient=0;round.time=Math.max(0,round.time-2);
+  round.ingredient=0;round.wrong=true;
   return;
  }
+ round.wrong=false;
  if(++round.ingredient<recipe.length)return;
  round.ingredient=0;
  if(++round.served<burgerRecipes.length)return;
@@ -1236,37 +1272,59 @@ function addIngredient(ingredient){
 }
 function updateExtraMini(dt){
  const round=basketRound;
- round.time=Math.max(0,round.time-dt);
- if(round.time===0){finishExtraMini(miniMode==='parking'?'Tempo acabou. Tente outra manobra.':'Tempo acabou. Tente outro pedido.');return;}
- const seconds=Math.ceil(round.time)+' s';
- el('basketScore').textContent=miniMode==='parking'?seconds:seconds+' · Pedido '+(round.served+1)+' de 3';
- if(miniMode==='burger'){
-  const recipe=burgerRecipes[round.served].map((item,index)=>index<round.ingredient?'✓ '+item:item);
-  el('burgerTicket').textContent=recipe.join(' → ');
- }
+ if(miniMode==='parking'){updateParking(dt);return;}
+ el('basketScore').textContent=round.wrong?'Confira a ordem e monte o pedido de novo.':'Pedido '+(round.served+1)+' de 3';
+ const recipe=burgerRecipes[round.served].map((item,index)=>index<round.ingredient?'✓ '+item:item);
+ el('burgerTicket').textContent=recipe.join(' → ');
 }
 function drawExtraMini(g){
  g.fillStyle='#244436';g.fillRect(0,0,basketWidth,basketHeight);
  const round=basketRound;
  if(miniMode==='parking'){
-  const size=39,ox=23,oy=30;
-  for(let y=0;y<6;y++)for(let x=0;x<7;x++){
-   g.fillStyle=parkingCrates.has(x+','+y)?'#a97347':x===6&&y===0?'#99c775':'#49715d';
-   g.fillRect(ox+x*size,oy+y*size,size-3,size-3);
+  const level=parkingLevels[round?.level??currentParkingLevel()];
+  g.fillStyle='#40494b';g.fillRect(6,6,308,288);
+  g.strokeStyle='#b2bdb4';g.strokeRect(9,9,302,282);
+  const [bayX,bayY,bayAngle]=level.bay;
+  g.save();g.translate(bayX,bayY);g.rotate(bayAngle);
+  g.fillStyle='#6a994d';g.fillRect(-34,-18,68,36);
+  g.strokeStyle='#dbefad';g.lineWidth=2;g.strokeRect(-34,-18,68,36);
+  g.restore();
+  for(const [x,y,w,h] of level.crates){
+   g.fillStyle='#263334';g.fillRect(x+3,y+4,w,h);
+   g.fillStyle='#ab724b';g.fillRect(x,y,w,h);
+   g.strokeStyle='#d5a477';g.strokeRect(x+3,y+3,w-6,h-6);
+   g.beginPath();g.moveTo(x+4,y+4);g.lineTo(x+w-4,y+h-4);g.stroke();
   }
-  const x=ox+(round?.column??0)*size,y=oy+(round?.row??5)*size;
-  g.fillStyle='#fff3d5';g.fillRect(x+7,y+4,22,29);
-  g.fillStyle='#6b9c9d';g.fillRect(x+9,y+7,18,6);
-  g.fillStyle='#e8a94c';g.fillRect(x+9,y+18,18,4);
-  return;
+  const [x,y,angle]=round?[round.x,round.y,round.angle]:level.start;
+  g.save();g.translate(x,y);g.rotate(angle);
+  g.fillStyle='#20282b';g.fillRect(-19,-12,39,24);
+  g.fillStyle='#fff0cf';g.beginPath();g.roundRect(-22,-10,44,20,5);g.fill();
+  g.fillStyle='#80a9ae';g.fillRect(8,-8,8,16);
+  g.fillStyle='#f4b354';g.fillRect(-17,-7,17,2);
+  g.fillStyle='#fff4a8';g.fillRect(18,-7,4,3);g.fillRect(18,4,4,3);
+  g.restore();return;
+ }
+ g.fillStyle='#d7b891';g.fillRect(0,0,basketWidth,300);
+ for(let x=0;x<320;x+=40)for(let y=0;y<205;y+=32){
+  g.fillStyle=(x/40+y/32)%2?'#eed9b8':'#dfc49f';g.fillRect(x,y,39,31);
  }
  g.fillStyle='#a16f4b';g.fillRect(0,203,basketWidth,97);
+ g.fillStyle='#c49466';g.beginPath();g.ellipse(160,239,99,31,0,0,Math.PI*2);g.fill();
+ g.fillStyle='#f4dfb8';g.beginPath();g.ellipse(160,233,93,28,0,0,Math.PI*2);g.fill();
  const recipe=burgerRecipes[round?.served??0]||burgerRecipes[2];
  const count=round?.done&&round.served===3?recipe.length:round?.ingredient??0;
  const colors={'Pão':'#e7a451','Carne':'#784039','Queijo':'#ffcb61','Salada':'#8cbf64'};
  for(let i=0;i<count;i++){
   g.beginPath();g.fillStyle=colors[recipe[i]];
-  g.ellipse(160,224-i*27,73,20,0,0,Math.PI*2);g.fill();
+  const layerY=221-i*25;
+  g.ellipse(160,layerY,69+(i%2)*5,17,0,0,Math.PI*2);g.fill();
+  if(recipe[i]==='Pão'){
+   g.fillStyle='#fbe0a4';
+   for(let seed=0;seed<9;seed++)g.fillRect(115+seed*10,layerY-7+(seed%3)*3,4,2);
+  }else if(recipe[i]==='Carne'){
+   g.strokeStyle='#a36145';g.lineWidth=2;
+   for(let stripe=0;stripe<5;stripe++){g.beginPath();g.moveTo(110+stripe*21,layerY-5);g.lineTo(117+stripe*21,layerY+4);g.stroke();}
+  }
  }
 }
 function chooseMiniMode(mode){
@@ -1277,9 +1335,10 @@ function chooseMiniMode(mode){
   el(id).setAttribute?.('aria-pressed',mode===value);
  }
  el('burgerControls').hidden=true;
+ el('parkingControls').hidden=true;el('miniFinish').hidden=true;parkingControls.clear();
  el('basketStart').hidden=false;
  el('basketStart').textContent='Jogar';
- el('basketScore').textContent='20 segundos';
+ el('basketScore').textContent='';
  el('basketReaction').hidden=true;
 }
 el('miniCatch').onclick=()=>chooseMiniMode('catch');
@@ -1298,7 +1357,7 @@ function openMinigames(fromWelcome=false){
  minigames.showModal();
 }
 function closeMinigames(){
- keys.clear();basketRound=null;minigames.close();
+ keys.clear();parkingControls.clear();basketRound=null;minigames.close();
  if(returnToWelcome)welcome.showModal();
 }
 el('welcomePlay').onclick=()=>welcome.close();
@@ -1309,9 +1368,13 @@ el('basketBack').onclick=closeMinigames;
 minigames.addEventListener('cancel',event=>{event.preventDefault();closeMinigames();});
 el('basketStart').onclick=()=>{
   keys.clear();basketRound=newBasketRound();el('basketStart').hidden=true;el('basketReaction').hidden=true;
- if(miniMode==='parking')Object.assign(basketRound,{time:30,column:0,row:5});
+ if(miniMode==='parking'){
+  const level=currentParkingLevel(),[x,y,angle]=parkingLevels[level].start;
+  Object.assign(basketRound,{level,x,y,angle,speed:0,aligned:0});
+  el('parkingControls').hidden=false;
+ }else if(miniMode!=='burger')el('miniFinish').hidden=false;
  if(miniMode==='burger'){
-  Object.assign(basketRound,{time:30,served:0,ingredient:0});
+  Object.assign(basketRound,{served:0,ingredient:0,wrong:false});
   el('burgerControls').hidden=false;
   updateExtraMini(0);
  }
@@ -1324,24 +1387,21 @@ basketCanvas.onpointerdown=event=>{
  if(!event.isPrimary)return;
  basketCanvas.setPointerCapture(event.pointerId);
  const point=miniCoordinates(event);
- if(miniMode==='slice'||miniMode==='parking')swipeFrom=point;
+ if(miniMode==='slice')swipeFrom=point;
  else moveBasket(point.x);
 };
 basketCanvas.onpointermove=event=>{
  if(!basketCanvas.hasPointerCapture(event.pointerId))return;
  const point=miniCoordinates(event);
  if(miniMode==='slice'&&swipeFrom){sliceFruit(swipeFrom,point);swipeFrom=point;}
- else if(miniMode==='parking'&&swipeFrom){
-  const dx=point.x-swipeFrom.x,dy=point.y-swipeFrom.y;
-  if(Math.max(Math.abs(dx),Math.abs(dy))>=26){
-   if(Math.abs(dx)>Math.abs(dy))parkingStep(Math.sign(dx),0);
-   else parkingStep(0,Math.sign(dy));
-   swipeFrom=point;
-  }
- }
  else if(miniMode==='catch')moveBasket(point.x);
 };
 basketCanvas.onlostpointercapture=()=>{swipeFrom=null;};
+for(const id of ['parkingGas','parkingReverse','parkingLeft','parkingRight']){
+ const button=el(id);
+ button.onpointerdown=event=>{button.setPointerCapture(event.pointerId);parkingControls.add(id);};
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>parkingControls.delete(id);
+}
 welcome.showModal();
 function frame(now){
  const dt=Math.min(.04,(now-(last||now))/1000);last=now;
@@ -1355,6 +1415,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
