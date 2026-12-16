@@ -65,13 +65,14 @@ article small{margin-top:3px;color:#d4dec8}
 </dialog>
 <dialog id="minigames" aria-labelledby="basketTitle">
  <div class="shop-top"><h2 id="basketTitle">Cesta da Cirda</h2><button id="basketBack">Voltar</button></div>
- <div class="menu-actions mini-modes"><button id="miniCatch" aria-pressed="true">Cesta</button><button id="miniSlice" aria-pressed="false">Unhas</button></div><small id="basketHelp">Arraste a cesta ou use as setas para pegar as laranjas.</small>
+ <div class="menu-actions mini-modes"><button id="miniCatch" aria-pressed="true">Cesta</button><button id="miniSlice" aria-pressed="false">Unhas</button><button id="miniParking" aria-pressed="false">Van</button><button id="miniBurger" aria-pressed="false">Hambúrguer</button></div><small id="basketHelp">Arraste a cesta ou use as setas para pegar as laranjas.</small>
  <canvas id="basketCanvas" width="320" height="300" aria-label="Cesta da Cirda"></canvas>
- <div id="basketScore"></div><p id="basketReaction" hidden>“Corta essa unha Beatriz pela Mor de Deus!!”</p>
+ <div id="basketScore"></div><div id="burgerControls" hidden><p id="burgerTicket"></p><div class="menu-actions"><button id="ingredientBread">Pão</button><button id="ingredientMeat">Carne</button><button id="ingredientCheese">Queijo</button><button id="ingredientSalad">Salada</button></div></div><p id="basketReaction" hidden>“Corta essa unha Beatriz pela Mor de Deus!!”</p>
  <div class="menu-actions"><button id="basketStart">Jogar</button></div>
 </dialog>
-<script src="game.js?v=36"></script>
+<script src="game.js?v=37"></script>
 <script>if('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(console.error);</script></html>
+
 
 
 
