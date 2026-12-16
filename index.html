@@ -48,11 +48,15 @@ article small{margin-top:3px;color:#d4dec8}
 .reset-actions{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:365px){.brand-fruit{display:none}.brand{padding-inline:8px}#hint{font-size:13px}}
 .menu-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:15px}
-#welcome,#minigames{padding:16px}
+#welcome,#minigames{position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#193a2b;overflow:auto}
+#welcome[open]{display:grid;place-content:center;text-align:center}
+#welcome .menu-actions{justify-content:center}
+#miniContent{width:min(100%,650px);margin:auto}
+#minigames .shop-top{position:static;background:transparent}
 #welcome h2{font-size:clamp(22px,6vw,32px)}
 #welcomeMini,#basketBack,#shopMini{background:#304b39;color:#fff3d5;border-color:#63745f;box-shadow:none}
 #shopMini{width:100%;margin-bottom:10px}
-#basketCanvas{width:min(100%,320px,52dvh);height:auto;margin:12px auto;border-radius:12px;touch-action:none}
+#basketCanvas{width:min(100%,510px,55dvh);height:auto;margin:12px auto;border-radius:12px;touch-action:none}
 .mini-modes{margin:0 0 10px}.mini-modes button[aria-pressed="false"]{background:#304b39;color:#fff3d5;border-color:#63745f;box-shadow:none}#basketScore{font-weight:850;color:#ffe0a0}
 </style>
 <header><div class="panel brand"><span class="brand-fruit" aria-hidden="true"></span><div><h1>REI DAS BOLOTA</h1><small id="phase"></small><small id="progress"></small></div></div><div class="panel stats"><span class="cash"><span aria-hidden="true">🪙</span> <span id="stats"></span></span><small id="bagsHud"></small><small id="cashGain" hidden></small><small id="orchardTimer" hidden></small></div></header>
@@ -63,15 +67,16 @@ article small{margin-top:3px;color:#d4dec8}
  <h2 id="welcomeTitle">Rei das Bolota</h2>
  <div class="menu-actions"><button id="welcomePlay">Entrar no pomar</button><button id="welcomeMini">Minijogos</button></div>
 </dialog>
-<dialog id="minigames" aria-labelledby="basketTitle">
+<dialog id="minigames" aria-labelledby="basketTitle"><div id="miniContent">
  <div class="shop-top"><h2 id="basketTitle">Cesta da Cirda</h2><button id="basketBack">Voltar</button></div>
  <div class="menu-actions mini-modes"><button id="miniCatch" aria-pressed="true">Cesta</button><button id="miniSlice" aria-pressed="false">Unhas</button><button id="miniParking" aria-pressed="false">Van</button><button id="miniBurger" aria-pressed="false">Hambúrguer</button></div><small id="basketHelp">Arraste a cesta ou use as setas para pegar as laranjas.</small>
  <canvas id="basketCanvas" width="320" height="300" aria-label="Cesta da Cirda"></canvas>
  <div id="basketScore"></div><div id="burgerControls" hidden><p id="burgerTicket"></p><div class="menu-actions"><button id="ingredientBread">Pão</button><button id="ingredientMeat">Carne</button><button id="ingredientCheese">Queijo</button><button id="ingredientSalad">Salada</button></div></div><p id="basketReaction" hidden>“Corta essa unha Beatriz pela Mor de Deus!!”</p>
- <div class="menu-actions"><button id="basketStart">Jogar</button></div>
+ <div class="menu-actions"><button id="basketStart">Jogar</button></div></div>
 </dialog>
-<script src="game.js?v=37"></script>
+<script src="game.js?v=38"></script>
 <script>if('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(console.error);</script></html>
+
 
 
 

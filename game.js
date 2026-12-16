@@ -1106,9 +1106,9 @@ function sliceFruit(from,to){
  if(length<4)return;
  round.fruit=round.fruit.filter(fruit=>{
   const fraction=Math.max(0,Math.min(1,((fruit.x-from.x)*dx+(fruit.y-from.y)*dy)/length));
-  if(Math.hypot(fruit.x-from.x-dx*fraction,fruit.y-from.y-dy*fraction)>16)return true;
+  if(Math.hypot(fruit.x-from.x-dx*fraction,fruit.y-from.y-dy*fraction)>(fruit.radius??10)+3)return true;
   round.caught++;
-  round.sparks.push({x:fruit.x,y:fruit.y,time:.32});
+  round.sparks.push({x:fruit.x,y:fruit.y,radius:fruit.radius??10,time:.32});
   return false;
  });
 }
@@ -1122,7 +1122,7 @@ function updateBasket(dt){
  round.spawnIn-=dt;
  if(round.spawnIn<=0&&round.time>1.1){
   const x=23+Math.random()*(basketWidth-46);
-  round.fruit.push(miniMode==='slice'?{x,y:basketHeight+12,speed:-335-Math.random()*110,vx:(basketWidth/2-x)*.55}:{x,y:15,speed:116+Math.random()*55});
+  round.fruit.push(miniMode==='slice'?{x,y:basketHeight+12,speed:-335-Math.random()*110,vx:(basketWidth/2-x)*.55,radius:7+Math.random()*10}:{x,y:15,speed:116+Math.random()*55});
   round.spawnIn+=.58;
  }
  round.fruit=round.fruit.filter(item=>{
@@ -1158,8 +1158,9 @@ function drawBasket(){
  }
  const round=basketRound;
  for(const item of round?.fruit||[]){
-  g.fillStyle='#ffae40';g.beginPath();g.arc(item.x,item.y,10,0,Math.PI*2);g.fill();
-  g.fillStyle='#a5ca72';g.fillRect(item.x,item.y-12,7,4);
+  const radius=item.radius??10;
+  g.fillStyle='#ffae40';g.beginPath();g.arc(item.x,item.y,radius,0,Math.PI*2);g.fill();
+  g.fillStyle='#a5ca72';g.fillRect(item.x,item.y-radius-2,Math.max(4,radius*.7),3);
  }
  if(miniMode==='slice'){
   for(const spark of round?.sparks||[]){
@@ -1167,13 +1168,20 @@ function drawBasket(){
    g.fillStyle='#ffd170';
    const gap=3+(.32-spark.time)*25;
    for(const direction of [-1,1]){
-    g.beginPath();g.arc(spark.x+direction*gap,spark.y,10,direction<0?Math.PI*.5:-Math.PI*.5,direction<0?Math.PI*1.5:Math.PI*.5);g.closePath();g.fill();
+    g.beginPath();g.arc(spark.x+direction*gap,spark.y,spark.radius,direction<0?Math.PI*.5:-Math.PI*.5,direction<0?Math.PI*1.5:Math.PI*.5);g.closePath();g.fill();
    }
    g.globalAlpha=1;
   }
   return;
  }
  const x=round?.x??basketWidth/2;
+ const catcher=sprites['ajudante-colheita'];
+ const sourceWidth=catcher?.naturalWidth||catcher?.width;
+ const sourceHeight=catcher?.naturalHeight||catcher?.height;
+ if(sourceWidth&&sourceHeight){
+  const height=134,width=height*sourceWidth/sourceHeight;
+  g.drawImage(catcher,x-width/2,169,width,height);
+ }
  g.fillStyle='#b97543';g.beginPath();
  g.moveTo(x-basketHalfWidth,basketFloor);g.lineTo(x+basketHalfWidth,basketFloor);
  g.lineTo(x+25,292);g.lineTo(x-25,292);g.closePath();g.fill();
@@ -1347,6 +1355,7 @@ requestAnimationFrame(frame);
 
 
 })();
+
 
 
 
